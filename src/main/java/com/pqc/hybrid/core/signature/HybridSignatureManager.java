@@ -18,9 +18,9 @@ import java.util.logging.Logger;
  * Manager for hybrid digital signature operations.
  * 
  * Provides methods to:
- * - Sign data with both classical and PQC algorithms
+ * - Sign data with both classical and PQC algorithms (optionally with a FIPS 204 context)
  * - Verify hybrid signatures (both components must validate)
- * - Get signature metadata
+ * - Verify only the classical component for compatibility checks
  *
  * Uses BouncyCastle as the cryptographic provider for both classical
  * and PQC algorithms.
@@ -135,10 +135,8 @@ public final class HybridSignatureManager {
             CryptographicProviderFactory.initialize();
             Provider provider = CryptographicProviderFactory.getProvider();
 
-            // Verify classical signature
             boolean classicalValid = verifyClassical(data, signaturePair, keyPair, provider);
 
-            // Verify PQC signature (ML-DSA)
             boolean pqcValid = verifyPQC(data, signaturePair, keyPair, context);
 
             // Both must be valid for hybrid signature to pass

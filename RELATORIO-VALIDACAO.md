@@ -1,10 +1,16 @@
 # Relatório de validação do módulo
 
+> **Documento histórico.** Este relatório analisa a campanha de evidências de **2026-09-09**
+> (45 casos, 174 arquivos, commit `b3794bc`), já **supersedida** pela campanha vigente de
+> **2026-10-07** (52 casos, 214 artefatos), registrada em [`evidencias/MANIFESTO.md`](evidencias/MANIFESTO.md).
+> Os números abaixo permanecem fiéis à execução analisada e não foram recalculados; para o estado
+> atual do repositório, consulte o manifesto e o `README.md`.
+
 **Biblioteca:** *PQC Hybrid Certificates* `1.0.0-BETA` (`pqc-migration-kit`)
 **Base analisada:** `evidencias/` — 174 arquivos, 1,2 MB, 45 casos de evidência
 **Execução analisada:** 2026-09-09T22:55:11-03:00 (Java 21.0.11 Temurin · Bouncy Castle 1.84 · OpenSSL 3.0.13 · Linux WSL2)
 **Nota:** todos os números deste relatório são desta execução específica, identificada em `evidencias/manifesto.json`. Regerar a campanha altera os bytes (chaves e assinaturas são aleatórias; a assinatura ECDSA em DER varia 102–104 bytes), mas não as conclusões.
-**Commit:** `b3794bc`, com alterações não commitadas na árvore de trabalho
+**Commit:** `b3794bc`, com alterações não commitadas na árvore de trabalho (à época da campanha)
 
 ---
 
@@ -329,5 +335,6 @@ openssl verify -CAfile raiz.pem -untrusted subca.pem folha.pem
 openssl x509 -in evidencias/02-emissao-certificados/nivel-192/certificado.pem -noout -text
 ```
 
-A campanha fica fora do build padrão: `mvn test` e `mvn verify` executam os 270 testes
-unitários sem tocar em `evidencias/`.
+A campanha fica fora do build padrão: `mvn -B clean verify` executa **218 testes unitários e
+12 de integração** sem tocar em `evidencias/`; a campanha vigente adiciona 28 testes via
+`mvn test -Pvalidacao`.

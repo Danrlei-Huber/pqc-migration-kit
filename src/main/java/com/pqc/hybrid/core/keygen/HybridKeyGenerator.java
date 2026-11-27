@@ -155,9 +155,9 @@ public final class HybridKeyGenerator {
      */
     private static String mapECDSACurveName(ClassicalAlgorithm algorithm) {
         return switch (algorithm.getKeySize()) {
-            case 256 -> "secp256r1";   // P-256
-            case 384 -> "secp384r1";   // P-384
-            case 521 -> "secp521r1";   // P-521
+            case 256 -> "secp256r1";
+            case 384 -> "secp384r1";
+            case 521 -> "secp521r1";
             default -> throw new IllegalArgumentException("Unsupported ECDSA key size: " + algorithm.getKeySize());
         };
     }

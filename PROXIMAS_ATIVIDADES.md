@@ -46,18 +46,22 @@ contradizia a própria tese de compatibilidade retroativa.
 - [x] Discutir o *trade-off* de criticidade por fase de migração no texto
       (feito em `cap-resultados.tex` §Desafios).
 
-### ⬜ 2. Avaliação de desempenho real (JMH) — a lacuna mais cara
+### ✅ 2. Avaliação de desempenho real (JMH) — campanha registrada
 
-A palavra-chave do trabalho é "Análise de desempenho", mas os Resultados só têm tempos
-"indicativos, de execução única, sem aquecimento da JVM". A infra JMH **já existe** no
-repositório (`src/test/java/com/pqc/hybrid/core/benchmark/`, ~21 `@Benchmark`).
+A infra JMH está em `src/test/java/com/pqc/hybrid/core/benchmark/` e a campanha válida está
+versionada em `desempenho/` (commit `203c329`): `resultados.json`, `saida-jmh.txt`,
+`ambiente.txt` e `rodar-benchmark.sh`, com 30 medições.
 
-- [ ] Rodar keygen/assinatura/verificação para ML-DSA-44/65/87 + clássicos, com
-      **warmup, forks e estatística**.
-- [ ] Substituir os tempos indicativos da §"Demonstração e Validação por Execução"
-      por uma **Análise de Desempenho** de verdade (tabela com média/desvio, ambiente fixo).
-- [ ] Fixar *commit*, versão de JDK/BC e máquina para reprodutibilidade.
-- Texto: `\lacuna` em `cap-resultados.tex` (§Desafios e §Execução).
+- [x] Rodar keygen/assinatura/verificação para ML-DSA-44/65/87 + clássicos, com
+      **warmup (5×1 s), 5 medições (2 s) e 5 forks** — configuração em `desempenho/ambiente.txt`.
+- [x] Fixar *commit* (`9d9bd64`), versão de JDK (Temurin 21.0.11), BC 1.84, JMH 1.36 e
+      máquina (i7-12650H, WSL2) para reprodutibilidade.
+- [x] Resultados com média, erro e intervalo de confiança em `desempenho/resultados.json`.
+      As rodadas inválidas estão isoladas em `desempenho/rodada-*-*/LEIA-ME.txt`.
+
+> **Fora deste repositório:** a substituição dos tempos indicativos no texto do TCC
+> (`\lacuna` em `TCC/cap-resultados.tex`, §Desafios e §Execução) pela tabela da campanha JMH
+> é uma edição de LaTeX, não uma pendência de código deste módulo.
 
 ### ✅ 3. Finalizar Trabalhos Relacionados e a seção Bouncy Castle
 
@@ -68,8 +72,9 @@ repositório (`src/test/java/com/pqc/hybrid/core/benchmark/`, ~21 `@Benchmark`).
 - [ ] **Confirmar 3 entradas** do `main.bib` cujos detalhes bibliográficos (autores/venue)
       ficaram marcados como "a confirmar": `hybrid:comparative`, `hybrid:v2x`,
       `hybrid:x509compliant`. (As outras 3 — Muzikant, Howe, Kampanakis — têm URL/fonte.)
+      **Edição de `TCC/`, fora deste repositório de código.**
 - [ ] Menções secundárias a normas em texto puro ("(W3C, 2013)", "(IETF, 2008/2023)",
-      "(NIST, 2024)") podem, opcionalmente, virar `\cite` também.
+      "(NIST, 2024)") podem, opcionalmente, virar `\cite` também. **Edição de `TCC/`.**
 
 ### ✅ 4. Pergunta de pesquisa + objetivo geral + contribuição na Introdução
 

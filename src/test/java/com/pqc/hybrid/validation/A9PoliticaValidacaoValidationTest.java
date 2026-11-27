@@ -133,7 +133,6 @@ class A9PoliticaValidacaoValidationTest extends ValidationTestBase {
                 .encerra();
     }
 
-    // ------------------------------------------------------------------ cenários
 
     private List<Cenario> montaCenarios() throws Exception {
         HybridAlgorithmPair par192 = HybridAlgorithmPair.recommended(192); // ECDSA P-384 + ML-DSA-65
@@ -209,7 +208,6 @@ class A9PoliticaValidacaoValidationTest extends ValidationTestBase {
         return new JcaContentSignerBuilder(algoritmo).setProvider("BC").build(chave);
     }
 
-    // ------------------------------------------------------------------ verificadores legados
 
     /** PKIX com os provedores padrão do JDK: sem BouncyCastle e sem verificador de extensões. */
     private static Veredito jdkPkix(Cenario c) {
@@ -247,7 +245,6 @@ class A9PoliticaValidacaoValidationTest extends ValidationTestBase {
         }
     }
 
-    // ------------------------------------------------------------------ formatação
 
     private static String rotulo(HybridChainValidationResult r) {
         return r.accepted() ? "aceita" : "rejeita";

@@ -14,6 +14,9 @@ import com.pqc.hybrid.core.util.printer.HybridCertificateInspector;
 
 import java.io.File;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.LogManager;
 
 /**
  * Command-line interface for hybrid certificate operations.
@@ -30,14 +33,31 @@ import java.security.cert.X509Certificate;
  * java HybridCertificateHelper inspect -f cert.pem
  * java HybridCertificateHelper export -f cert.der -f cert.pem
  * ```
+ *
+ * <p>Library INFO logs are suppressed by default; pass {@code --verbose} (anywhere in the
+ * argument list) to keep them. Note that {@code -v} alone means "version" in this CLI.
  */
 public class HybridCertificateHelper {
 
     private static final String VERSION = "1.0.0";
 
     public static void main(String[] args) {
+        boolean verbose = false;
+        List<String> filtered = new ArrayList<>(args.length);
+        for (String arg : args) {
+            if ("--verbose".equals(arg)) {
+                verbose = true;
+            } else {
+                filtered.add(arg);
+            }
+        }
+        if (!verbose) {
+            LogManager.getLogManager().reset();
+        }
+        args = filtered.toArray(new String[0]);
+
         CryptographicProviderFactory.initialize();
-        
+
         if (args.length == 0) {
             printUsage();
             return;
@@ -254,6 +274,10 @@ public class HybridCertificateHelper {
         System.out.println("      --format <pem|der>     Output format (default: pem)");
         System.out.println();
         System.out.println("  help        Show this help message");
+        System.out.println("  -v          Show version");
+        System.out.println();
+        System.out.println("Global options:");
+        System.out.println("      --verbose             Keep library INFO logs (suppressed by default)");
         System.out.println();
         System.out.println("Examples:");
         System.out.println("  Generate: hybrid-cert-helper generate -s \"CN=example.com\" -o cert.pem");

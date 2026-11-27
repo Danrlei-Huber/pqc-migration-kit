@@ -28,6 +28,7 @@ import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -78,7 +79,6 @@ class LegacyVerifierCompatibilityTest extends BaseTest {
         leafKeyPair = HybridKeyGenerator.generate(PAIR);
     }
 
-    // ---------------------------------------------------------------- fixtures
 
     /** Issues a self-signed hybrid root plus a leaf signed by it, with the given criticality. */
     private Chain issueChain(boolean altExtensionsCritical) {
@@ -112,7 +112,6 @@ class LegacyVerifierCompatibilityTest extends BaseTest {
     private record Chain(X509Certificate root, X509Certificate leaf) {
     }
 
-    // ---------------------------------------------------------------- JDK PKIX
 
     /**
      * Runs plain PKIX with the JDK's default providers — no BouncyCastle, and no
@@ -150,7 +149,6 @@ class LegacyVerifierCompatibilityTest extends BaseTest {
                 .hasMessageContaining("critical extension");
     }
 
-    // ---------------------------------------------------------------- OpenSSL
 
     @Test
     @DisplayName("openssl verify accepts a hybrid certificate with non-critical extensions")
@@ -197,13 +195,28 @@ class LegacyVerifierCompatibilityTest extends BaseTest {
         OpensslRunner.Result result = OpensslRunner.run("openssl", "x509", "-in", leafPem.toString(), "-noout", "-text");
 
         assertThat(result.exitCode()).isZero();
-        // Present, and none of them followed by the "critical" marker OpenSSL prints inline.
-        assertThat(result.output()).contains("2.5.29.72", "2.5.29.73", "2.5.29.74");
-        assertThat(result.output()).doesNotContain("2.5.29.72: critical",
-                "2.5.29.73: critical", "2.5.29.74: critical");
+        // OpenSSL 3.0 prints unknown extensions as numeric OIDs; newer releases know the Catalyst
+        // OIDs and print friendly names. Accept either rendering, but require the extension to be
+        // listed without the inline "critical" marker.
+        assertExtensionListedAsNonCritical(result.output(),
+                "2.5.29.72", "Subject Alternative Public Key Info");
+        assertExtensionListedAsNonCritical(result.output(),
+                "2.5.29.73", "Alternative Signature Algorithm");
+        assertExtensionListedAsNonCritical(result.output(),
+                "2.5.29.74", "Alternative Signature Value");
     }
 
-    // ---------------------------------------------------------------- helpers
+    private static void assertExtensionListedAsNonCritical(String output, String oid, String friendlyName) {
+        String label = "(?:X509v3[ \\t]+)?(?:" + Pattern.quote(oid) + "|" + Pattern.quote(friendlyName) + ")";
+
+        assertThat(output)
+                .as("OpenSSL did not list %s (%s) as a non-critical extension: %s", oid, friendlyName, output)
+                .containsPattern("(?m)^[ \\t]*" + label + ":[ \\t]*\\r?$");
+        assertThat(output)
+                .as("OpenSSL marked %s (%s) as critical: %s", oid, friendlyName, output)
+                .doesNotContainPattern("(?m)^[ \\t]*" + label + ":[ \\t]*critical\\b");
+    }
+
 
     private Path writePem(X509Certificate certificate, String fileName) throws IOException {
         Path path = workDir.resolve(fileName);

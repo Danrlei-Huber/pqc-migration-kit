@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mede a integração da biblioteca com o core (OmniTrustILM) e grava as evidências em integracao/evidencias.
+# Mede a integração da biblioteca com o core (CZERTAINLY) e grava as evidências em integracao/evidencias.
 # Roda, no core, os testes da prova de conceito sobre os mesmos certificados da área 09 e copia
 # as matrizes observadas, os relatórios do Surefire e o ambiente para integracao/evidencias, separadas da
 # campanha da biblioteca (evidencias/01..09).

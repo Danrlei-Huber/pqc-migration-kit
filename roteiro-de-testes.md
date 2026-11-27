@@ -4,7 +4,7 @@ Este roteiro lista, na ordem em que rodam, os testes que produzem as duas campan
 versionadas no kit:
 
 - `evidencias/01..09`: campanha da biblioteca, gerada pelo perfil Maven `validacao`;
-- `integracao/evidencias`: integração com o core (OmniTrustILM), gerada por
+- `integracao/evidencias`: integração com o core (CZERTAINLY), gerada por
   `integracao/coletar-evidencias-core.sh`.
 
 A ordem dos testes dentro de cada campanha é a ordem **observada** na última rodada versionada. Na

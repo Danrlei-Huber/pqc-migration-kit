@@ -83,14 +83,18 @@ public final class HybridCertificateConfig {
     }
 
     /**
-     * Indicates whether to include the primary classical signature.
+     * Indicates whether the emission profile includes the primary classical signature.
+     * X.509 certificates always require a primary signature; certificate builders reject a
+     * configuration with this flag set to {@code false} instead of silently ignoring it.
      */
     public boolean isIncludePrimarySignature() {
         return includePrimarySignature;
     }
 
     /**
-     * Indicates whether to include the alternative PQC signature.
+     * Indicates whether the emission profile includes the alternative PQC signature.
+     * When {@code false}, the certificate builder emits a classical-only certificate without
+     * the Catalyst 2.5.29.72/73/74 extensions.
      */
     public boolean isIncludeAlternativeSignature() {
         return includeAlternativeSignature;
@@ -214,7 +218,9 @@ public final class HybridCertificateConfig {
         }
 
         /**
-         * Sets whether to include the primary signature.
+         * Sets whether the emission profile includes the primary classical signature.
+         * A certificate cannot be issued without a primary signature; the certificate builder
+         * fails fast if this is set to {@code false}.
          */
         public Builder withIncludePrimarySignature(boolean include) {
             this.includePrimarySignature = include;
@@ -222,7 +228,9 @@ public final class HybridCertificateConfig {
         }
 
         /**
-         * Sets whether to include the alternative signature.
+         * Sets whether the emission profile includes the alternative PQC signature.
+         * Setting this to {@code false} makes the certificate builder emit a classical-only
+         * certificate, without the Catalyst extensions.
          */
         public Builder withIncludeAlternativeSignature(boolean include) {
             this.includeAlternativeSignature = include;

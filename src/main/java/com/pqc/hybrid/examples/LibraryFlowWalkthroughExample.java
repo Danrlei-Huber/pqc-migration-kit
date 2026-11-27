@@ -80,9 +80,7 @@ public class LibraryFlowWalkthroughExample {
         banner("PQC HYBRID LIBRARY — END-TO-END FLOW WALKTHROUGH (complete objects)");
 
         try {
-            // ───────────────────────────────────────────────────────────────────────────
             step(1, "Initialize the API (BouncyCastle provider + PQC algorithm checks)");
-            // ───────────────────────────────────────────────────────────────────────────
             PQCHybridCertificateAPI api = new PQCHybridCertificateAPI();
             api.initialize();
             field("strategy", api.getSignatureStrategy().getStrategyName());
@@ -91,9 +89,7 @@ public class LibraryFlowWalkthroughExample {
             field("initialized", String.valueOf(api.isInitialized()));
             field("object", api.toString());
 
-            // ───────────────────────────────────────────────────────────────────────────
             step(2, "Generate two hybrid key pairs (Root CA @256-bit, end-entity @192-bit)");
-            // ───────────────────────────────────────────────────────────────────────────
             HybridAlgorithmPair caAlg = HybridAlgorithmPair.recommended(256);
             HybridAlgorithmPair leafAlg = HybridAlgorithmPair.recommended(192);
 
@@ -110,9 +106,7 @@ public class LibraryFlowWalkthroughExample {
             System.out.println("\n   OUTPUT object — HybridKeyPair (end-entity): " + leafKeyPair);
             printKeyPairFull(leafKeyPair);
 
-            // ───────────────────────────────────────────────────────────────────────────
             step(3, "Sign + verify raw data with the dual signature (object: byte[] envelope)");
-            // ───────────────────────────────────────────────────────────────────────────
             byte[] data = "Documento crítico assinado de forma híbrida (clássica + PQC)"
                     .getBytes(StandardCharsets.UTF_8);
             System.out.println("   INPUT object — message (byte[" + data.length + "]):");
@@ -131,9 +125,7 @@ public class LibraryFlowWalkthroughExample {
             System.out.println("   verify(tampered message) . " + verdict(tamperedOk)
                     + (tamperedOk ? "" : "  <- tampering detected"));
 
-            // ───────────────────────────────────────────────────────────────────────────
             step(4, "Create a self-signed hybrid Root CA (object: X509Certificate)");
-            // ───────────────────────────────────────────────────────────────────────────
             HybridCertificateConfig caConfig = HybridCertificateConfig.builder()
                     .withAlgorithmPair(caAlg)
                     .withSubjectDN("CN=PQC Hybrid Root CA,O=TCC,C=BR")
@@ -151,9 +143,7 @@ public class LibraryFlowWalkthroughExample {
             System.out.println("\n   OUTPUT object — Root CA X509Certificate:");
             printCertificateFull(caCert);
 
-            // ───────────────────────────────────────────────────────────────────────────
             step(5, "Issue an end-entity certificate signed by the CA (Catalyst PQC extensions)");
-            // ───────────────────────────────────────────────────────────────────────────
             HybridCertificateConfig leafConfig = HybridCertificateConfig.builder()
                     .withAlgorithmPair(leafAlg)
                     .withSubjectDN("CN=secure.example.com,O=TCC,C=BR")
@@ -183,9 +173,7 @@ public class LibraryFlowWalkthroughExample {
             System.out.println("\n   Inspector report:");
             printIndented(INSPECTOR.inspectCertificateToString(leafCert));
 
-            // ───────────────────────────────────────────────────────────────────────────
             step(6, "Validate the full chain (classical PKIX + post-quantum dimensions)");
-            // ───────────────────────────────────────────────────────────────────────────
             List<X509Certificate> chain = List.of(leafCert, caCert); // leaf -> root
             HybridCertificateValidator.HybridChainValidationResult chainResult =
                     api.validateCertificateChain(chain);
@@ -203,7 +191,6 @@ public class LibraryFlowWalkthroughExample {
         }
     }
 
-    // ── object printers ────────────────────────────────────────────────────────────────
 
     private static void printAlgorithmPair(HybridAlgorithmPair pair) {
         ClassicalAlgorithm c = pair.classicalAlgorithm();
@@ -315,7 +302,6 @@ public class LibraryFlowWalkthroughExample {
         if (pqcSig != null) field("pqcSignature.base64", b64(pqcSig));
     }
 
-    // ── low-level formatting helpers ─────────────────────────────────────────────────────
 
     private static void banner(String title) {
         String line = "═".repeat(72);

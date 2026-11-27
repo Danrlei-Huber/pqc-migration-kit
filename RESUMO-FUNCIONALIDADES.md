@@ -3,9 +3,9 @@
 **Biblioteca:** *PQC Hybrid Certificates* `1.0.0-BETA` (`pqc-migration-kit`)
 
 > Documento levantado a partir do código-fonte, não da documentação anterior.
-> Estado descrito: commit `fdccc5d` mais as alterações da árvore de trabalho
-> (correções de seleção de *digest*, extração de extensões, validação de emissor,
-> contexto FIPS 204 e testes de compatibilidade com verificador legado).
+> Estado descrito: `main` (commit `ee1f222`) mais as alterações da árvore de trabalho
+> (hooks de extensões efetivos, flags de emissão honoradas, compatibilidade do teste
+> legado com OpenSSL 3.x e documentação atualizada).
 
 ---
 
@@ -27,13 +27,13 @@ verificadores que desconhecem criptografia pós-quântica.
 | Testes | JUnit 5 + AssertJ | — |
 | Cobertura | JaCoCo (gate de 75%) | 0.8.10 |
 
-59 arquivos Java de produção distribuídos em 14 pacotes.
+45 arquivos Java de produção distribuídos em 19 pacotes.
 
 ## Arquitetura
 
 Três camadas, cada uma dependendo apenas da imediatamente inferior:
 
-1. **Fachada** — `PQCHybridCertificateAPI`, cerca de 29 métodos públicos; ponto de entrada
+1. **Fachada** — `PQCHybridCertificateAPI`, 26 métodos públicos; ponto de entrada
    único para aplicações consumidoras.
 2. **Núcleo de negócio** — lógica híbrida, padrão *Strategy* para o esquema de assinatura
    (`HybridSignatureStrategy`) e *Builder* para configuração de certificados.
@@ -120,24 +120,28 @@ nas mesmas duas camadas (assinadores externos ou `HybridKeyPair`).
 
 ## 6. Validação
 
-**Por certificado:**
+**Verificações pontuais** — `validateNotExpired`, `validateDNs`, `validateIssuerLinkage`,
+`validateValidityPeriod`, `validatePublicKey`, `validateSignature`, `validatePQCExtensions` e
+`extractPQCExtensions`/`extractPQCAlgorithmOID`/`extractPQCSignature`/`extractPQCPublicKey`.
 
-- `validateCertificate(cert, issuerPublicKey)` — validade temporal, presença dos DNs,
-  integridade da chave pública, assinatura clássica, presença das extensões PQC e validade da
-  assinatura alternativa reconstruída sobre o pre-TBS. Quando nenhuma chave de emissor é
-  fornecida, verifica a autoassinatura contra a própria chave pública do certificado.
-- `validateCertificateAgainstIssuer(cert, issuerCert)` — valida um elo emissor/sujeito
+**Decisão com política:**
+
+- `validateAgainstIssuer(cert, issuerCert, ValidationPolicy)` — valida um elo emissor/sujeito
   tirando todas as credenciais do certificado do emissor: assinatura clássica com a chave
   pública do emissor, assinatura alternativa com o `subjectAltPublicKeyInfo` do emissor, e
-  encadeamento de nomes conforme RFC 5280 §6.1.3(a)(4). Não envolve material privado.
+  encadeamento de nomes conforme RFC 5280 §6.1.3(a)(4). Não envolve material privado. Retorna
+  `ValidationResult` com veredito (`isAccepted()`) e `ValidationReason`s.
+- `validateHybridChain(chain, ValidationPolicy)` valida em **duas dimensões independentes**:
 
-**De cadeia** — `validateCertificateChain(chain)` valida em **duas dimensões independentes**:
+  1. caminho PKIX clássico, pelo `CertPathValidator` da plataforma Java;
+  2. caminho pós-quântico, percorrendo cada elo e verificando a assinatura alternativa contra
+     a chave alternativa do emissor.
 
-1. caminho PKIX clássico, pelo `CertPathValidator` da plataforma Java;
-2. caminho pós-quântico, percorrendo cada elo e verificando a assinatura alternativa contra
-   a chave alternativa do emissor.
+  Retorna `HybridChainValidationResult`. A cadeia só é considerada válida quando ambas as
+  dimensões passam sob `ValidationPolicy.strict()` (padrão); `CLASSICAL_ONLY` e a lista de
+  ML-DSA aceitos permitem políticas alternativas.
 
-A cadeia só é considerada válida quando ambas as dimensões passam.
+`validateComprehensive` é `@Deprecated` e mantido apenas para compatibilidade.
 
 ## 7. Exportação e inspeção
 
@@ -163,16 +167,18 @@ Componentes deliberadamente fora da via de produção:
 
 | Componente | Estado |
 |---|---|
-| `LegacyCertificateMigrator` | Esqueleto. `migrateToHybrid` devolve resultado com certificado vazio; a lógica de migração não está implementada |
-| `CompositeSignatureStrategy`, `CompositeSigner`, `CompositeVerifier` | Funcionais, porém **desligados da fachada**. Exploração do *draft-ietf-lamps-pq-composite-sigs*, mantida para comparação arquitetural |
-| ML-KEM, SLH-DSA, Falcon | Removidos do suporte no commit `fdccc5d`; o fluxo ativo concentra-se em ML-DSA |
-| Integração com a plataforma CZERTAINLY | Não realizada. A biblioteca foi desenvolvida e validada como artefato autônomo |
+| Pacote `migration` (`LegacyCertificateMigrator`) | **Removido** — era esqueleto sem implementação |
+| Assinatura *composite* (`CompositeSignatureStrategy`, `CompositeSigner`, `CompositeVerifier`) | **Removida** — era paralela ao caminho Catalyst e não estava ligada à fachada |
+| ML-KEM, SLH-DSA, Falcon | **Removidos**; o fluxo ativo concentra-se em ML-DSA (FIPS 204) |
+| Integração com a plataforma CZERTAINLY | **Só a validação**, em prova de conceito no ramo `poc/pqc-migration-kit` do core, com os modos `hybrid-issuer` e `hybrid-authorities`. Evidências em `integracao/evidencias/`, geradas por `integracao/coletar-evidencias-core.sh`. A emissão pelo assinador externo não foi integrada |
 
 ## Estado de qualidade
 
-- **270 testes**, 0 falhas.
-- Gate de cobertura JaCoCo de 75% atendido (exclui `examples`, `util/printer`, `util/export`,
-  `migration` e `exception`).
+- **218 testes unitários + 12 de integração** no build padrão (`mvn -B clean verify`), 0 falhas;
+  gate de cobertura JaCoCo de 75% atendido (exclui `examples`, `util/printer`, `util/export`,
+  `benchmark` e `exception`).
+- **28 testes** na campanha de evidências (`mvn test -Pvalidacao`), 52 casos e 214 artefatos em
+  `evidencias/`.
 - A compatibilidade retroativa está travada por testes automatizados contra **dois
   verificadores externos independentes** — `openssl verify` e o `CertPathValidator` puro do
   JDK, este último sem o `HybridExtensionChecker` da própria biblioteca. Cada teste de

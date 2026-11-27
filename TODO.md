@@ -46,19 +46,22 @@ Lista de pendências conhecidas (bugs e melhorias). Itens marcados `[ ]` estão 
 
 ## Melhorias / Inconsistências
 
-### [ ] Logs `INFO` poluem a saída dos exemplos antigos
+### [x] Logs `INFO` poluem a saída dos exemplos antigos
 
-- **Sintoma:** ao rodar `./run-examples.sh sign` (e `cert`, `algorithms`, `generation`,
-  `helper`), os logs `java.util.logging` `INFO` aparecem no meio do fluxo, ex.:
+> **Resolvido:** todos os exemplos agora silenciam os logs `INFO` do `java.util.logging` por
+> padrão (`LogManager.getLogManager().reset()`) e expõem `-v`/`--verbose` para reativá-los.
+> `HybridCertificateHelper` usa apenas `--verbose` para logs, pois `-v` já significa `--version`.
+
+- **Sintoma (anterior):** ao rodar `./run-examples.sh sign` (e `cert`, `algorithms`, `generation`,
+  `helper`), os logs `java.util.logging` `INFO` apareciam no meio do fluxo, ex.:
   ```
   INFO: BouncyCastle provider initialized
   INFO: All required PQC algorithms are available
   INFO: Signed data with hybrid signature: ECDSA + ML-DSA-87
   ```
-- **Inconsistência:** o `LibraryFlowWalkthroughExample` (`flow`) já silencia esses logs por
-  padrão e expõe a flag `-v`/`--verbose` para reativá-los; os demais exemplos não.
-- **Impacto:** apenas estético, mas atrapalha a leitura/demonstração (defesa do TCC).
-- **Sugestão:** aplicar o mesmo padrão (`LogManager.getLogManager().reset()` por padrão +
-  flag `-v`) aos exemplos `SignAndVerifyExample`, `GenerateCertificateExample`,
-  `AlgorithmExplorerExample`, `HybridCertificateGenerationExample` e `HybridCertificateHelper`;
-  ou centralizar o ajuste de logging no `run-examples.sh`.
+- **Inconsistência (anterior):** o `LibraryFlowWalkthroughExample` (`flow`) já silenciava esses
+  logs por padrão e expunha a flag `-v`/`--verbose` para reativá-los; os demais exemplos não.
+- **Impacto:** apenas estético, mas atrapalhava a leitura/demonstração (defesa do TCC).
+- **Correção aplicada:** mesmo padrão dos exemplos `LibraryFlowWalkthroughExample` e
+  `HybridCertificateGenerationExample` estendido a `SignAndVerifyExample`,
+  `GenerateCertificateExample`, `AlgorithmExplorerExample` e `HybridCertificateHelper`.

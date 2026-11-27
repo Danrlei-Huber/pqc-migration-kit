@@ -8,6 +8,7 @@ import com.pqc.hybrid.core.keygen.HybridKeyPair;
 import com.pqc.hybrid.core.exception.PQCHybridException;
 
 import java.security.cert.X509Certificate;
+import java.util.logging.LogManager;
 
 /**
  * Example: Generate a Hybrid X.509 Digital Certificate
@@ -18,10 +19,17 @@ import java.security.cert.X509Certificate;
  * 3. Generate hybrid key pair (classical + PQC)
  * 4. Configure certificate parameters
  * 5. Build and generate a hybrid certificate
+ *
+ * <p>Pass {@code -v} / {@code --verbose} to keep the library's java.util.logging INFO lines.
  */
 public class GenerateCertificateExample {
 
     public static void main(String[] args) {
+        boolean verbose = args.length > 0 && (args[0].equals("-v") || args[0].equals("--verbose"));
+        if (!verbose) {
+            LogManager.getLogManager().reset();
+        }
+
         System.out.println("╔════════════════════════════════════════════════════════════╗");
         System.out.println("║  PQC Hybrid Certificates - Certificate Generation Example   ║");
         System.out.println("╚════════════════════════════════════════════════════════════╝\n");

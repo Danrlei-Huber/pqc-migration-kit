@@ -82,7 +82,6 @@ class IssuerValidationTest extends BaseTest {
                 .build();
     }
 
-    // ---------------------------------------------------------------- fail-open
 
     @Test
     @DisplayName("a CA-issued certificate is not reported valid when no issuer key is supplied")
@@ -114,7 +113,6 @@ class IssuerValidationTest extends BaseTest {
         assertThat(result.isSignatureValid()).isFalse();
     }
 
-    // ---------------------------------------------------------------- name chaining
 
     @Test
     @DisplayName("issuer name chaining accepts the real issuer and rejects any other")
@@ -138,7 +136,6 @@ class IssuerValidationTest extends BaseTest {
         assertThat(HybridCertificateValidator.validateDNs(caCertificate)).isTrue();
     }
 
-    // ---------------------------------------------------------------- validateAgainstIssuer
 
     @Test
     @DisplayName("a genuine issuer/subject link validates in both dimensions")

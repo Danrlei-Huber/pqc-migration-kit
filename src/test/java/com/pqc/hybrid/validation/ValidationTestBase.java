@@ -55,7 +55,6 @@ public abstract class ValidationTestBase {
         api.initialize();
     }
 
-    // ------------------------------------------------------------------ fixtures
 
     /** Issues a self-signed hybrid CA certificate for the given pair and DN. */
     protected X509Certificate raizAutoassinada(HybridAlgorithmPair par, HybridKeyPair chaves,
@@ -103,7 +102,6 @@ public abstract class ValidationTestBase {
         return sb.toString();
     }
 
-    // ------------------------------------------------------------------ extension
 
     /**
      * Injects the session-wide {@link EvidenceRecorder} into each validation test instance.

@@ -5,6 +5,7 @@ import com.pqc.hybrid.core.keygen.HybridKeyPair;
 import com.pqc.hybrid.core.exception.PQCHybridException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.logging.LogManager;
 
 /**
  * Example: Sign and Verify Data with Hybrid Signatures
@@ -14,10 +15,17 @@ import java.util.Base64;
  * 2. Sign data with both classical and PQC algorithms
  * 3. Verify signatures (both must be valid)
  * 4. Handle tampered data detection
+ *
+ * <p>Pass {@code -v} / {@code --verbose} to keep the library's java.util.logging INFO lines.
  */
 public class SignAndVerifyExample {
 
     public static void main(String[] args) {
+        boolean verbose = args.length > 0 && (args[0].equals("-v") || args[0].equals("--verbose"));
+        if (!verbose) {
+            LogManager.getLogManager().reset();
+        }
+
         System.out.println("╔════════════════════════════════════════════════════════════╗");
         System.out.println("║  PQC Hybrid Certificates - Sign & Verify Example            ║");
         System.out.println("╚════════════════════════════════════════════════════════════╝\n");

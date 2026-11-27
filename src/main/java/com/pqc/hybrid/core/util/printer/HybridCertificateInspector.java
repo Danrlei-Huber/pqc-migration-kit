@@ -65,7 +65,6 @@ public class HybridCertificateInspector {
         
         StringBuilder sb = new StringBuilder();
 
-        // Header
         sb.append("\n╔════════════════════════════════════════════════════════╗\n");
         sb.append("║  HYBRID X.509 CERTIFICATE INSPECTION REPORT            ║\n");
         sb.append("╚════════════════════════════════════════════════════════╝\n\n");
@@ -77,13 +76,11 @@ public class HybridCertificateInspector {
         sb.append("  • Serial: ").append(certificate.getSerialNumber()).append("\n");
         sb.append("  • Version: v").append(certificate.getVersion()).append("\n\n");
 
-        // Signature Algorithm
         sb.append("SIGNATURE CONFIGURATION\n");
         sb.append("  • Primary Algorithm: ").append(certificate.getSigAlgName()).append("\n");
         sb.append("  • Algorithm OID: ").append(certificate.getSigAlgOID()).append("\n");
         sb.append("  • Signature Length: ").append(certificate.getSignature().length).append(" bytes\n\n");
 
-        // Public Key
         sb.append("PUBLIC KEY\n");
         String keyAlgo = certificate.getPublicKey().getAlgorithm();
         int keySize = getKeySize(certificate.getPublicKey());
@@ -117,7 +114,6 @@ public class HybridCertificateInspector {
             int criticalCount = 0;
             int nonCriticalCount = 0;
             
-            // Check for hybrid-specific extensions
             boolean hasAltSignature = false;
             boolean hasAltPublicKey = false;
             
@@ -259,7 +255,6 @@ public class HybridCertificateInspector {
         Objects.requireNonNull(certificate, "Certificate cannot be null");
         
         try {
-            // Check for hybrid-specific extensions
             for (String oid : certificate.getCriticalExtensionOIDs()) {
                 if (isAltSignatureValueOid(oid) || isSubjectAltPubKeyOid(oid)) {
                     return true;

@@ -6,6 +6,7 @@ import com.pqc.hybrid.core.config.PQCAlgorithm;
 import com.pqc.hybrid.core.config.HybridAlgorithmPair;
 import com.pqc.hybrid.core.keygen.HybridKeyPair;
 import com.pqc.hybrid.core.exception.PQCHybridException;
+import java.util.logging.LogManager;
 
 /**
  * Example: Explore Supported Algorithms
@@ -15,10 +16,17 @@ import com.pqc.hybrid.core.exception.PQCHybridException;
  * 2. Understand supported PQC algorithms
  * 3. Get recommended algorithm pairs for different security levels
  * 4. Compare security levels and sizes
+ *
+ * <p>Pass {@code -v} / {@code --verbose} to keep the library's java.util.logging INFO lines.
  */
 public class AlgorithmExplorerExample {
 
     public static void main(String[] args) {
+        boolean verbose = args.length > 0 && (args[0].equals("-v") || args[0].equals("--verbose"));
+        if (!verbose) {
+            LogManager.getLogManager().reset();
+        }
+
         System.out.println("╔════════════════════════════════════════════════════════════╗");
         System.out.println("║  PQC Hybrid Certificates - Algorithm Explorer               ║");
         System.out.println("╚════════════════════════════════════════════════════════════╝\n");
