@@ -936,8 +936,8 @@ Security regression tests, in `certificate/`:
 | `ReportedFindingsRegressionTest` | inspector classification, null extension sets, validity-period boundaries, `pqcSignatureValid` without extensions |
 
 The end-to-end validation tests (`src/test/java/com/pqc/hybrid/validation/`, tag
-`validacao`) are excluded from the default `mvn test` because they write evidence to
-`evidencias/`. To run them: `mvn test -Pvalidacao`.
+`validation`) are excluded from the default `mvn test` because they write evidence to
+`evidence/`. To run them: `mvn test -Pvalidation`.
 
 ---
 

@@ -197,12 +197,11 @@ jmeter.save
 *.cert
 *.csr
 
-# Excecao: evidencia da campanha de validacao do modulo (mvn test -Pvalidacao).
-# Contem exclusivamente material publico -- certificados, CSRs, chaves publicas e
-# assinaturas. Os padroes de chave privada acima (*.key, *.p12, *.jks, *.pkcs8, ...)
-# permanecem ignorados de proposito, como rede de seguranca contra commit acidental
-# de segredo neste diretorio.
-!evidencias/**/*.pem
+# Exception: evidence from the module validation campaign (mvn test -Pvalidation).
+# It holds public material only -- certificates, CSRs, public keys and signatures.
+# The private-key patterns above (*.key, *.p12, *.jks, *.pkcs8, ...) stay ignored on
+# purpose, as a safety net against accidentally committing a secret in this directory.
+!evidence/**/*.pem
 
 # Credentials & Secrets
 .env

@@ -23,21 +23,21 @@ final class EnvironmentProbe {
     /** @return a human-readable environment report for the given run start time. */
     static String describe(Instant startedAt) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Ambiente de execucao da campanha de validacao\n");
+        sb.append("Validation campaign runtime environment\n");
         sb.append("=".repeat(60)).append("\n\n");
-        line(sb, "Data/hora do inicio", DateTimeFormatter.ISO_OFFSET_DATE_TIME
+        line(sb, "Start time", DateTimeFormatter.ISO_OFFSET_DATE_TIME
                 .withZone(ZoneId.systemDefault()).format(startedAt));
         line(sb, "Java", System.getProperty("java.version")
                 + " (" + System.getProperty("java.vendor") + ")");
         line(sb, "JVM", System.getProperty("java.vm.name")
                 + " " + System.getProperty("java.vm.version"));
-        line(sb, "Sistema operacional", System.getProperty("os.name")
+        line(sb, "Operating system", System.getProperty("os.name")
                 + " " + System.getProperty("os.version")
                 + " (" + System.getProperty("os.arch") + ")");
-        line(sb, "Provedor criptografico", providerDescription());
+        line(sb, "Cryptographic provider", providerDescription());
         line(sb, "OpenSSL", OpensslRunner.version());
         line(sb, "Commit", gitCommit());
-        line(sb, "Arvore de trabalho", gitDirty());
+        line(sb, "Working tree", gitDirty());
         return sb.toString();
     }
 
@@ -48,16 +48,16 @@ final class EnvironmentProbe {
             return CryptographicProviderFactory.getProvider().getName()
                     + " " + CryptographicProviderFactory.getProviderVersion();
         } catch (Exception e) {
-            return "indisponivel (" + e.getMessage() + ")";
+            return "unavailable (" + e.getMessage() + ")";
         }
     }
 
     private static String gitCommit() {
         try {
             OpensslRunner.Result result = OpensslRunner.run("git", "rev-parse", "HEAD");
-            return result.ok() ? result.output().strip() : "desconhecido";
+            return result.ok() ? result.output().strip() : "unknown";
         } catch (Exception e) {
-            return "desconhecido";
+            return "unknown";
         }
     }
 
@@ -66,15 +66,15 @@ final class EnvironmentProbe {
             // The campaign's own output is excluded: it is being rewritten while this runs, so
             // counting it would report every campaign as "dirty" and hide real source changes.
             OpensslRunner.Result result = OpensslRunner.run("git", "status", "--porcelain",
-                    "--", ".", ":(exclude)evidencias");
+                    "--", ".", ":(exclude)evidence");
             if (!result.ok()) {
-                return "desconhecida";
+                return "unknown";
             }
             return result.output().isBlank()
-                    ? "limpa"
-                    : "com alteracoes nao commitadas";
+                    ? "clean"
+                    : "has uncommitted changes";
         } catch (Exception e) {
-            return "desconhecida";
+            return "unknown";
         }
     }
 

@@ -21,10 +21,10 @@ import java.security.cert.X509Certificate;
 /**
  * Base class for the module validation campaign.
  *
- * <p>Every subclass is tagged {@code validacao}, which keeps it out of the default build: the
- * campaign writes into the versioned {@code evidencias/} directory, so running it on every
+ * <p>Every subclass is tagged {@code validation}, which keeps it out of the default build: the
+ * campaign writes into the {@code evidence/} directory, so running it on every
  * {@code mvn test} would dirty the working tree. Run it deliberately with
- * {@code mvn test -Pvalidacao}.
+ * {@code mvn test -Pvalidation}.
  *
  * <p>Subclasses both <b>assert</b> the behaviour described in the module functionality summary
  * and <b>record</b> the raw bytes that back the assertion. The assertion is what makes this a
@@ -34,13 +34,13 @@ import java.security.cert.X509Certificate;
  * @author PQC Hybrid Team
  * @version 1.0.0-BETA
  */
-@Tag("validacao")
+@Tag("validation")
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 @ExtendWith(ValidationTestBase.EvidenceExtension.class)
 public abstract class ValidationTestBase {
 
     /** Session-wide evidence recorder, injected before the test instance runs. */
-    protected EvidenceRecorder evidencia;
+    protected EvidenceRecorder evidence;
 
     /** Facade under validation, initialised fresh for each test. */
     protected PQCHybridCertificateAPI api;
@@ -49,7 +49,7 @@ public abstract class ValidationTestBase {
     protected final CertificateExporter exporter = new CertificateExporter();
 
     @BeforeEach
-    void inicializaApi() {
+    void initApi() {
         CryptographicProviderFactory.initialize();
         api = new PQCHybridCertificateAPI();
         api.initialize();
@@ -58,46 +58,46 @@ public abstract class ValidationTestBase {
     // ------------------------------------------------------------------ fixtures
 
     /** Issues a self-signed hybrid CA certificate for the given pair and DN. */
-    protected X509Certificate raizAutoassinada(HybridAlgorithmPair par, HybridKeyPair chaves,
-                                               String dn) {
+    protected X509Certificate selfSignedRoot(HybridAlgorithmPair pair, HybridKeyPair keys,
+                                             String dn) {
         HybridCertificateConfig config = HybridCertificateConfig.builder()
-                .withAlgorithmPair(par)
+                .withAlgorithmPair(pair)
                 .withSubjectDN(dn)
                 .withIssuerDN(dn)
                 .withValidityDays(3650)
                 .asCertificateAuthority(true)
                 .build();
-        return HybridX509CertificateBuilder.builder(config, chaves).withPQCExtensions(true).build();
+        return HybridX509CertificateBuilder.builder(config, keys).withPQCExtensions(true).build();
     }
 
     /** Issues an end-entity certificate signed by the given issuer. */
-    protected X509Certificate folhaEmitidaPor(HybridAlgorithmPair par, HybridKeyPair chavesEmissor,
-                                              X509Certificate certEmissor,
-                                              HybridKeyPair chavesSujeito, String dn) {
+    protected X509Certificate leafIssuedBy(HybridAlgorithmPair pair, HybridKeyPair issuerKeys,
+                                           X509Certificate issuerCert,
+                                           HybridKeyPair subjectKeys, String dn) {
         HybridCertificateConfig config = HybridCertificateConfig.builder()
-                .withAlgorithmPair(par)
+                .withAlgorithmPair(pair)
                 .withSubjectDN(dn)
-                .withIssuerDN(certEmissor.getSubjectX500Principal().getName())
+                .withIssuerDN(issuerCert.getSubjectX500Principal().getName())
                 .withValidityDays(365)
                 .build();
-        return HybridX509CertificateBuilder.builder(config, chavesSujeito)
-                .withIssuer(chavesEmissor, certEmissor)
+        return HybridX509CertificateBuilder.builder(config, subjectKeys)
+                .withIssuer(issuerKeys, issuerCert)
                 .withPQCExtensions(true)
                 .build();
     }
 
     /** @return a hex rendering of {@code data}, wrapped for readability in a report. */
-    protected static String hex(byte[] data, int bytesPorLinha) {
+    protected static String hex(byte[] data, int bytesPerLine) {
         StringBuilder sb = new StringBuilder(data.length * 3);
         for (int i = 0; i < data.length; i++) {
             sb.append(String.format("%02x", data[i]));
-            if ((i + 1) % bytesPorLinha == 0) {
+            if ((i + 1) % bytesPerLine == 0) {
                 sb.append('\n');
             } else if (i + 1 < data.length) {
                 sb.append(' ');
             }
         }
-        if (data.length % bytesPorLinha != 0) {
+        if (data.length % bytesPerLine != 0) {
             sb.append('\n');
         }
         return sb.toString();
@@ -117,7 +117,7 @@ public abstract class ValidationTestBase {
         @Override
         public void postProcessTestInstance(Object testInstance, ExtensionContext context) {
             if (testInstance instanceof ValidationTestBase base) {
-                base.evidencia = EvidenceRecorder.forSession(context);
+                base.evidence = EvidenceRecorder.forSession(context);
             }
         }
     }

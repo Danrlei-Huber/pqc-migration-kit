@@ -270,7 +270,7 @@ class PQCExtensionsBuildTest extends BaseTest {
     @Test
     @DisplayName("Should reject malformed PQC extension (decode error)")
     void shouldRejectMalformedPQCExtension() throws Exception {
-        // Gera certificado válido
+        // Build a valid certificate
         KeyPair pqcKp = generateMLDSAKeyPair();
         KeyPair ecKp = generateECKeyPair("secp256r1");
         HybridKeyPair keyPair = new HybridKeyPair(
@@ -288,14 +288,14 @@ class PQCExtensionsBuildTest extends BaseTest {
                 .withPQCExtensions(true)
                 .build();
 
-        // Corrompe a extensão: pega o valor da OID altSignatureValue e altera um byte
+        // Corrupt the extension: take the altSignatureValue value and alter one byte
         byte[] sigExt = certificate.getExtensionValue("2.5.29.74");
         assertThat(sigExt).isNotNull();
-        // Simula corrupção (exclui primeiro byte do valor DER, tornando ASN.1 inválido)
+        // Simulate corruption (drop the first byte of the DER value, making the ASN.1 invalid)
         byte[] malformed = new byte[sigExt.length - 1];
         System.arraycopy(sigExt, 1, malformed, 0, malformed.length);
 
-        // Tenta decodificar como PQCExtensionsStructure (deve lançar exceção)
+        // Try to decode it as a PQCExtensionsStructure (must throw)
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                 com.pqc.hybrid.core.certificate.asn1.PQCExtensionsStructure.parse(malformed)
         ).isInstanceOf(Exception.class);

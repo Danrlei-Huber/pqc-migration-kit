@@ -16,8 +16,8 @@ import java.util.Map;
 
 /**
  * Collects the raw evidence produced by the module validation campaign and writes it, together
- * with a manifest, under the evidence root (by default {@code evidencias/}, overridable with
- * {@code -Dvalidacao.saida=<path>}).
+ * with a manifest, under the evidence root (by default {@code evidence/}, overridable with
+ * {@code -Dvalidation.output=<path>}).
  *
  * <p>Only <b>public</b> material is ever recorded: certificates, CSRs, public keys and
  * signatures. Private keys are never written — the library does not export them, and the
@@ -33,8 +33,8 @@ import java.util.Map;
  */
 public final class EvidenceRecorder implements ExtensionContext.Store.CloseableResource {
 
-    private static final String OUTPUT_PROPERTY = "validacao.saida";
-    private static final String DEFAULT_OUTPUT = "evidencias";
+    private static final String OUTPUT_PROPERTY = "validation.output";
+    private static final String DEFAULT_OUTPUT = "evidence";
     private static final ExtensionContext.Namespace NAMESPACE =
             ExtensionContext.Namespace.create(EvidenceRecorder.class);
 
@@ -74,22 +74,22 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
     }
 
     /**
-     * Opens a case: creates {@code <root>/<area>/<caso>/} and returns a handle that writes
+     * Opens a case: creates {@code <root>/<area>/<caseId>/} and returns a handle that writes
      * artifacts into it and accumulates notes for the case report.
      *
-     * @param area  area directory, e.g. {@code "01-geracao-chaves"}
-     * @param caso  case directory, e.g. {@code "ecdsa-p384"}
-     * @param titulo human-readable title for the manifest
+     * @param area   area directory, e.g. {@code "01-key-generation"}
+     * @param caseId case directory, e.g. {@code "ecdsa-p384"}
+     * @param title  human-readable title for the manifest
      * @return the case handle
      */
-    public EvidenceCase caso(String area, String caso, String titulo) {
-        Path dir = root.resolve(area).resolve(caso);
+    public EvidenceCase openCase(String area, String caseId, String title) {
+        Path dir = root.resolve(area).resolve(caseId);
         try {
             Files.createDirectories(dir);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to create evidence directory " + dir, e);
         }
-        EvidenceCase handle = new EvidenceCase(this, area, caso, titulo, dir);
+        EvidenceCase handle = new EvidenceCase(this, area, caseId, title, dir);
         cases.add(handle.record);
         return handle;
     }
@@ -98,9 +98,9 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
      * Records that a case could not run — typically because an external tool is absent. The
      * absence of evidence must appear in the manifest rather than silently vanish.
      */
-    public void puloRegistrado(String area, String caso, String titulo, String motivo) {
-        CaseRecord record = new CaseRecord(area, caso, titulo);
-        record.skipped = motivo;
+    public void recordSkipped(String area, String caseId, String title, String reason) {
+        CaseRecord record = new CaseRecord(area, caseId, title);
+        record.skipped = reason;
         cases.add(record);
     }
 
@@ -111,11 +111,11 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
     @Override
     public void close() throws IOException {
         Files.createDirectories(root);
-        Files.writeString(root.resolve("ambiente.txt"), EnvironmentProbe.describe(startedAt),
+        Files.writeString(root.resolve("environment.txt"), EnvironmentProbe.describe(startedAt),
                 StandardCharsets.UTF_8);
-        Files.writeString(root.resolve("manifesto.json"), ManifestWriter.toJson(this),
+        Files.writeString(root.resolve("manifest.json"), ManifestWriter.toJson(this),
                 StandardCharsets.UTF_8);
-        Files.writeString(root.resolve("MANIFESTO.md"), ManifestWriter.toMarkdown(this),
+        Files.writeString(root.resolve("MANIFEST.md"), ManifestWriter.toMarkdown(this),
                 StandardCharsets.UTF_8);
         Files.writeString(root.resolve("SHA256SUMS"), ManifestWriter.toSha256Sums(this),
                 StandardCharsets.UTF_8);
@@ -142,11 +142,11 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
         private final Path dir;
         private final CaseRecord record;
 
-        private EvidenceCase(EvidenceRecorder recorder, String area, String caso, String titulo,
+        private EvidenceCase(EvidenceRecorder recorder, String area, String caseId, String title,
                              Path dir) {
             this.recorder = recorder;
             this.dir = dir;
-            this.record = new CaseRecord(area, caso, titulo);
+            this.record = new CaseRecord(area, caseId, title);
         }
 
         /** @return the directory this case writes into. */
@@ -154,72 +154,72 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
             return dir;
         }
 
-        /** Adds a {@code chave: valor} line to the case report. */
-        public EvidenceCase nota(String chave, String valor) {
-            record.notes.put(chave, valor);
+        /** Adds a {@code key: value} line to the case report. */
+        public EvidenceCase note(String key, String value) {
+            record.notes.put(key, value);
             return this;
         }
 
         /** Adds a free-form paragraph to the case report. */
-        public EvidenceCase texto(String linha) {
-            record.lines.add(linha);
+        public EvidenceCase line(String line) {
+            record.lines.add(line);
             return this;
         }
 
         /**
          * Writes raw bytes as an artifact and records its SHA-256.
          *
-         * @param nome file name inside the case directory
-         * @param dados the bytes to persist
+         * @param name file name inside the case directory
+         * @param data the bytes to persist
          * @return this handle
          */
-        public EvidenceCase bytes(String nome, byte[] dados) {
-            guardaMaterialPublico(nome);
-            Path file = dir.resolve(nome);
+        public EvidenceCase bytes(String name, byte[] data) {
+            requirePublicMaterial(name);
+            Path file = dir.resolve(name);
             try {
-                Files.write(file, dados);
+                Files.write(file, data);
             } catch (IOException e) {
                 throw new UncheckedIOException("Failed to write artifact " + file, e);
             }
-            recorder.register(new Artifact(relative(file), dados.length, sha256(dados),
-                    record.area, record.caso));
-            record.artifacts.add(nome);
+            recorder.register(new Artifact(relative(file), data.length, sha256(data),
+                    record.area, record.caseId));
+            record.artifacts.add(name);
             return this;
         }
 
         /** Writes UTF-8 text as an artifact and records its SHA-256. */
-        public EvidenceCase texto(String nome, String conteudo) {
-            return bytes(nome, conteudo.getBytes(StandardCharsets.UTF_8));
+        public EvidenceCase text(String name, String content) {
+            return bytes(name, content.getBytes(StandardCharsets.UTF_8));
         }
 
         /**
-         * Finishes the case, writing {@code relatorio.txt} from the accumulated notes.
+         * Finishes the case, writing {@code report.txt} from the accumulated notes.
          * Intended to be called once, at the end of the test method.
          */
-        public void encerra() {
+        public void finish() {
             StringBuilder sb = new StringBuilder();
-            sb.append(record.titulo).append('\n');
-            sb.append("=".repeat(Math.min(record.titulo.length(), 78))).append("\n\n");
+            sb.append(record.title).append('\n');
+            sb.append("=".repeat(Math.min(record.title.length(), 78))).append("\n\n");
             record.notes.forEach((k, v) -> sb.append(String.format("%-38s %s%n", k + ':', v)));
             if (!record.lines.isEmpty()) {
                 sb.append('\n');
                 record.lines.forEach(line -> sb.append(line).append('\n'));
             }
             if (!record.artifacts.isEmpty()) {
-                sb.append("\nArtefatos gravados neste caso:\n");
+                sb.append("\nArtifacts written by this case:\n");
                 record.artifacts.forEach(a -> sb.append("  - ").append(a).append('\n'));
             }
-            Path file = dir.resolve("relatorio.txt");
-            byte[] conteudo = sb.toString().getBytes(StandardCharsets.UTF_8);
+            Path file = dir.resolve("report.txt");
+            byte[] content = sb.toString().getBytes(StandardCharsets.UTF_8);
             try {
-                Files.write(file, conteudo);
+                Files.write(file, content);
             } catch (IOException e) {
                 throw new UncheckedIOException("Failed to write case report " + file, e);
             }
-            // O relatório também é evidência: entra no manifesto e no SHA256SUMS, ainda que não
-            // se liste a si próprio entre os artefatos do caso.
-            recorder.register(new Artifact(relative(file), conteudo.length, sha256(conteudo),
-                    record.area, record.caso));
+            // The report is evidence too: it goes into the manifest and SHA256SUMS, even though
+            // it does not list itself among the case's artifacts.
+            recorder.register(new Artifact(relative(file), content.length, sha256(content),
+                    record.area, record.caseId));
         }
 
         private String relative(Path file) {
@@ -231,35 +231,35 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
          * records public artifacts; this makes an accidental slip fail loudly instead of
          * writing a secret into a versioned directory.
          */
-        private static void guardaMaterialPublico(String nome) {
-            String lower = nome.toLowerCase();
+        private static void requirePublicMaterial(String name) {
+            String lower = name.toLowerCase();
             if (lower.endsWith(".key") || lower.endsWith(".p12") || lower.endsWith(".pkcs8")
                     || lower.endsWith(".jks") || lower.contains("private")
-                    || lower.contains("privada")) {
+                    || lower.contains("privada")) {   // Portuguese spelling, kept as a guard
                 throw new IllegalArgumentException(
-                        "A campanha grava apenas material publico; nome recusado: " + nome);
+                        "The campaign records public material only; refused name: " + name);
             }
         }
     }
 
     // ------------------------------------------------------------------ records
 
-    record Artifact(String path, long size, String sha256, String area, String caso) {
+    record Artifact(String path, long size, String sha256, String area, String caseId) {
     }
 
     static final class CaseRecord {
         final String area;
-        final String caso;
-        final String titulo;
+        final String caseId;
+        final String title;
         final Map<String, String> notes = new LinkedHashMap<>();
         final List<String> lines = new ArrayList<>();
         final List<String> artifacts = new ArrayList<>();
         String skipped;
 
-        CaseRecord(String area, String caso, String titulo) {
+        CaseRecord(String area, String caseId, String title) {
             this.area = area;
-            this.caso = caso;
-            this.titulo = titulo;
+            this.caseId = caseId;
+            this.title = title;
         }
     }
 
