@@ -128,14 +128,23 @@ public final class HybridCertificateValidator {
     }
 
     public static boolean validateValidityPeriod(X509Certificate certificate) {
+        return validateValidityPeriod(certificate, new Date());
+    }
+
+    /**
+     * Checks that {@code now} lies inside the certificate's validity interval, both ends
+     * included (RFC 5280, 4.1.2.5).
+     */
+    public static boolean validateValidityPeriod(X509Certificate certificate, Date now) {
         Objects.requireNonNull(certificate, "Certificate cannot be null");
-        Date now = new Date();
+        Objects.requireNonNull(now, "Time cannot be null");
         Date notBefore = certificate.getNotBefore();
         Date notAfter = certificate.getNotAfter();
+        // RFC 5280 4.1.2.5: the validity interval includes both notBefore and notAfter.
         boolean valid = notBefore != null && notAfter != null
-                     && now.after(notBefore) && now.before(notAfter);
+                     && !now.before(notBefore) && !now.after(notAfter);
         if (valid) {
-            long daysUntilExpiry = ChronoUnit.DAYS.between(Instant.now(), notAfter.toInstant());
+            long daysUntilExpiry = ChronoUnit.DAYS.between(now.toInstant(), notAfter.toInstant());
             logger.fine("Certificate valid (expires in " + daysUntilExpiry + " days)");
         }
         return valid;
@@ -318,6 +327,9 @@ public final class HybridCertificateValidator {
      * @param issuerAltPublicKey the issuer's alternative (PQC) public key (the subject's own
      *                           key for a self-signed certificate)
      * @return true if the alternative signature is valid
+     * @throws InvalidSignatureException if the signature cannot be checked, including when
+     *         {@code altSignatureAlgorithm} is not ML-DSA-44/65/87 with absent parameters or does
+     *         not match the parameter set of {@code issuerAltPublicKey}
      */
     public static boolean verifyAltSignature(X509Certificate certificate, PublicKey issuerAltPublicKey)
             throws InvalidSignatureException {
@@ -331,15 +343,14 @@ public final class HybridCertificateValidator {
                 return false;
             }
 
-            String oid = extractPQCAlgorithmOID(certificate);
-            String algorithm = AlgorithmOIDRegistry.getAlgorithmName(oid);
-            if (algorithm == null) {
-                algorithm = oid; // fall back to the raw OID
-            }
+            // The algorithm is chosen by the certificate, so it is checked before it reaches the
+            // provider: only an ML-DSA parameter set, and only the one the issuer's key belongs to.
+            PQCAlgorithm algorithm = resolveAltSignatureAlgorithm(certificate, issuerAltPublicKey);
 
             byte[] preTbs = reconstructPreTBS(certificate);
 
-            boolean valid = MLDSAVerifier.verify(preTbs, pqcSignature, issuerAltPublicKey, algorithm);
+            boolean valid = MLDSAVerifier.verify(preTbs, pqcSignature, issuerAltPublicKey,
+                    algorithm.getName());
 
             logger.fine("PQC alternative signature verification result: " + valid);
             return valid;
@@ -349,6 +360,61 @@ public final class HybridCertificateValidator {
         } catch (Exception e) {
             throw new InvalidSignatureException("PQC alternative signature verification failed", e);
         }
+    }
+
+    /**
+     * Reads the certificate's {@code altSignatureAlgorithm} (2.5.29.73) and accepts it only if it
+     * is an ML-DSA parameter set (ML-DSA-44/65/87) with absent parameters, as RFC 9881 requires,
+     * and the same parameter set as {@code issuerAltPublicKey}. The key's parameter set is taken
+     * from the algorithm OID of its own SubjectPublicKeyInfo, so it does not depend on the
+     * provider's naming.
+     *
+     * @throws InvalidSignatureException if the extension is absent or unreadable, names an
+     *         algorithm other than ML-DSA-44/65/87, carries parameters, or does not match the key
+     */
+    private static PQCAlgorithm resolveAltSignatureAlgorithm(X509Certificate certificate,
+                                                             PublicKey issuerAltPublicKey)
+            throws InvalidSignatureException {
+        byte[] extValue = certificate.getExtensionValue(AlgorithmOIDRegistry.OID_ALT_SIGNATURE_ALGORITHM);
+        if (extValue == null) {
+            throw new InvalidSignatureException("altSignatureAlgorithm extension not found");
+        }
+
+        AlgorithmIdentifier algId;
+        try {
+            algId = AlgorithmIdentifier.getInstance(ASN1OctetString.getInstance(extValue).getOctets());
+        } catch (RuntimeException e) {
+            throw new InvalidSignatureException("altSignatureAlgorithm extension is malformed", e);
+        }
+
+        String sigOid = algId.getAlgorithm().getId();
+        PQCAlgorithm sigAlg = PQCAlgorithm.fromOid(sigOid);
+        if (sigAlg == null) {
+            throw new InvalidSignatureException(
+                    "altSignatureAlgorithm " + sigOid + " is not ML-DSA-44, ML-DSA-65 or ML-DSA-87");
+        }
+        if (algId.getParameters() != null) {
+            throw new InvalidSignatureException(
+                    "altSignatureAlgorithm " + sigAlg.getName() + " must have absent parameters");
+        }
+
+        PQCAlgorithm keyAlg;
+        try {
+            byte[] encodedKey = issuerAltPublicKey.getEncoded();
+            keyAlg = (encodedKey == null) ? null : PQCAlgorithm.fromOid(
+                    SubjectPublicKeyInfo.getInstance(encodedKey).getAlgorithm().getAlgorithm().getId());
+        } catch (RuntimeException e) {
+            throw new InvalidSignatureException("issuer alternative public key cannot be decoded", e);
+        }
+        if (keyAlg == null) {
+            throw new InvalidSignatureException(
+                    "issuer alternative public key is not an ML-DSA-44/65/87 key");
+        }
+        if (keyAlg != sigAlg) {
+            throw new InvalidSignatureException("altSignatureAlgorithm " + sigAlg.getName()
+                    + " does not match the issuer alternative key (" + keyAlg.getName() + ")");
+        }
+        return sigAlg;
     }
 
     /**
@@ -533,10 +599,10 @@ public final class HybridCertificateValidator {
                 logger.warning("PQC signature validation error: " + e.getMessage());
                 builder.pqcSignatureValid(false);
             }
-        } else if (hasPQCExts) {
-            builder.pqcSignatureValid(false);
         } else {
-            builder.pqcSignatureValid(true);
+            // No verified alternative signature (extensions absent, or no key to check them
+            // with): the PQC signature is never reported as valid without a verification.
+            builder.pqcSignatureValid(false);
         }
 
         return builder.build();

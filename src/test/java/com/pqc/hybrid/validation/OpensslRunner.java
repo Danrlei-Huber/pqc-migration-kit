@@ -65,15 +65,15 @@ public final class OpensslRunner {
     public static String version() {
         try {
             Result result = run("openssl", "version");
-            return result.ok() ? result.output().strip() : "indisponivel";
+            return result.ok() ? result.output().strip() : "unavailable";
         } catch (Exception e) {
-            return "indisponivel";
+            return "unavailable";
         }
     }
 
     /** Skips the calling test when no {@code openssl} binary is available. */
     public static void assumeAvailable() {
         Assumptions.assumeTrue(available(),
-                "openssl nao esta disponivel nesta maquina; verificacao externa pulada");
+                "openssl is not available on this machine; external verification skipped");
     }
 }

@@ -108,4 +108,18 @@ class MLDSASignerVerifierTest extends BaseTest {
         assertThat(MLDSASigner.isValidPrivateKey(keyPair.getClassicalPrivateKey())).isFalse();
         assertThat(MLDSAVerifier.isValidPublicKey(keyPair.getClassicalPublicKey())).isFalse();
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(PQCAlgorithm.class)
+    @DisplayName("helpers accept, and sign/verify works for, every ML-DSA parameter set")
+    void helpers_accept_every_parameter_set(PQCAlgorithm pqc) {
+        HybridKeyPair kp = HybridKeyGenerator.generate(
+                new HybridAlgorithmPair(ClassicalAlgorithm.ECDSA_P256, pqc));
+        assertThat(MLDSASigner.isValidPrivateKey(kp.getPQCPrivateKey())).isTrue();
+        assertThat(MLDSAVerifier.isValidPublicKey(kp.getPQCPublicKey())).isTrue();
+
+        byte[] data = "param-set".getBytes();
+        byte[] sig = MLDSASigner.sign(data, kp.getPQCPrivateKey(), kp.getPQCAlgorithm());
+        assertThat(MLDSAVerifier.verify(data, sig, kp.getPQCPublicKey(), kp.getPQCAlgorithm())).isTrue();
+    }
 }

@@ -107,7 +107,7 @@ public class LibraryFlowWalkthroughExample {
             printKeyPairFull(leafKeyPair);
 
             step(3, "Sign + verify raw data with the dual signature (object: byte[] envelope)");
-            byte[] data = "Documento crítico assinado de forma híbrida (clássica + PQC)"
+            byte[] data = "Critical document with a hybrid signature (classical + PQC)"
                     .getBytes(StandardCharsets.UTF_8);
             System.out.println("   INPUT object — message (byte[" + data.length + "]):");
             field("utf-8", new String(data, StandardCharsets.UTF_8));

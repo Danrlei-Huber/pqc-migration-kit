@@ -51,9 +51,9 @@ import java.util.concurrent.TimeUnit;
 public class HybridOperationsBenchmark {
 
     @Param({"128", "192", "256"})
-    public int nivel;
+    public int securityLevel;
 
-    private static final byte[] DADOS = new byte[1024];
+    private static final byte[] DATA = new byte[1024];
 
     /**
      * Message signed by the signing benchmarks, changed on every invocation. Bouncy Castle's
@@ -61,150 +61,150 @@ public class HybridOperationsBenchmark {
      * key repeats the same number of rejections: the benchmark would measure that key's luck,
      * not the average cost. Varying the message averages over the rejection loop.
      */
-    private final byte[] mensagem = new byte[1024];
+    private final byte[] message = new byte[1024];
     private long contador;
 
-    private ClassicalAlgorithm classico;
-    private String algoritmoAssinaturaClassica;
-    private String algoritmoPqc;
+    private ClassicalAlgorithm classical;
+    private String classicalSignatureAlgorithm;
+    private String pqcAlgorithm;
 
-    private KeyPair parClassico;
-    private KeyPair parPqc;
-    private byte[] assinaturaClassica;
-    private byte[] assinaturaPqc;
+    private KeyPair classicalKeyPair;
+    private KeyPair pqcKeyPair;
+    private byte[] classicalSignature;
+    private byte[] pqcSignature;
 
-    private HybridKeyPair chavesAc;
-    private HybridKeyPair chavesFolha;
-    private HybridCertificateAuthority acHibrida;
-    private HybridCertificateAuthority acClassica;
-    private HybridCertificateConfig configFolha;
-    private List<X509Certificate> cadeiaHibrida;
-    private List<X509Certificate> cadeiaClassica;
+    private HybridKeyPair caKeys;
+    private HybridKeyPair leafKeys;
+    private HybridCertificateAuthority hybridCa;
+    private HybridCertificateAuthority classicalCa;
+    private HybridCertificateConfig leafConfig;
+    private List<X509Certificate> hybridChain;
+    private List<X509Certificate> classicalChain;
 
     @Setup(Level.Trial)
-    public void preparar() throws Exception {
+    public void setUp() throws Exception {
         CryptographicProviderFactory.initialize();
         java.util.logging.Logger.getLogger("com.pqc.hybrid").setLevel(java.util.logging.Level.WARNING);
-        new java.util.Random(42).nextBytes(DADOS);
-        System.arraycopy(DADOS, 0, mensagem, 0, DADOS.length);
+        new java.util.Random(42).nextBytes(DATA);
+        System.arraycopy(DATA, 0, message, 0, DATA.length);
 
-        HybridAlgorithmPair par = HybridAlgorithmPair.recommended(nivel);
-        classico = par.classicalAlgorithm();
-        algoritmoPqc = par.pqcAlgorithm().getName();
+        HybridAlgorithmPair pair = HybridAlgorithmPair.recommended(securityLevel);
+        classical = pair.classicalAlgorithm();
+        pqcAlgorithm = pair.pqcAlgorithm().getName();
 
-        parClassico = HybridKeyGenerator.generateClassicalKeyPair(classico);
-        parPqc = HybridKeyGenerator.generatePQCKeyPair(par.pqcAlgorithm());
-        algoritmoAssinaturaClassica = ClassicalAlgorithm.getSignatureAlgorithmForKey(parClassico.getPublic());
-        assinaturaClassica = assinar(algoritmoAssinaturaClassica, parClassico, DADOS);
-        assinaturaPqc = assinar(algoritmoPqc, parPqc, DADOS);
+        classicalKeyPair = HybridKeyGenerator.generateClassicalKeyPair(classical);
+        pqcKeyPair = HybridKeyGenerator.generatePQCKeyPair(pair.pqcAlgorithm());
+        classicalSignatureAlgorithm = ClassicalAlgorithm.getSignatureAlgorithmForKey(classicalKeyPair.getPublic());
+        classicalSignature = sign(classicalSignatureAlgorithm, classicalKeyPair, DATA);
+        pqcSignature = sign(pqcAlgorithm, pqcKeyPair, DATA);
 
-        chavesAc = HybridKeyGenerator.generate(par);
-        chavesFolha = HybridKeyGenerator.generate(par);
-        String dnAc = "CN=Benchmark Root CA,O=TCC,C=BR";
-        HybridCertificateConfig configAc = HybridCertificateConfig.builder()
-                .withAlgorithmPair(par).withSubjectDN(dnAc).withIssuerDN(dnAc)
+        caKeys = HybridKeyGenerator.generate(pair);
+        leafKeys = HybridKeyGenerator.generate(pair);
+        String caDn = "CN=Benchmark Root CA,O=TCC,C=BR";
+        HybridCertificateConfig caConfig = HybridCertificateConfig.builder()
+                .withAlgorithmPair(pair).withSubjectDN(caDn).withIssuerDN(caDn)
                 .withValidityDays(3650).asCertificateAuthority(true).build();
-        configFolha = HybridCertificateConfig.builder()
-                .withAlgorithmPair(par).withSubjectDN("CN=folha.benchmark,O=TCC,C=BR").withIssuerDN(dnAc)
+        leafConfig = HybridCertificateConfig.builder()
+                .withAlgorithmPair(pair).withSubjectDN("CN=leaf.benchmark,O=TCC,C=BR").withIssuerDN(caDn)
                 .withValidityDays(365).build();
 
-        acHibrida = HybridCertificateAuthority.createRoot(configAc, chavesAc);
-        X509Certificate raizClassica = HybridX509CertificateBuilder.builder(configAc, chavesAc)
+        hybridCa = HybridCertificateAuthority.createRoot(caConfig, caKeys);
+        X509Certificate classicalRoot = HybridX509CertificateBuilder.builder(caConfig, caKeys)
                 .withPQCExtensions(false).build();
-        acClassica = new HybridCertificateAuthority(chavesAc, raizClassica);
+        classicalCa = new HybridCertificateAuthority(caKeys, classicalRoot);
 
-        cadeiaHibrida = List.of(acHibrida.issueCertificate(configFolha, chavesFolha), acHibrida.getCertificate());
-        cadeiaClassica = List.of(emitirClassico(), raizClassica);
+        hybridChain = List.of(hybridCa.issueCertificate(leafConfig, leafKeys), hybridCa.getCertificate());
+        classicalChain = List.of(issueClassical(), classicalRoot);
 
         // Sanity: a benchmark that measures a failing path would be meaningless.
-        check(HybridCertificateValidator.validateHybridChain(cadeiaHibrida).accepted(), "hybrid chain");
-        check(HybridCertificateValidator.validateHybridChain(cadeiaClassica, ValidationPolicy.classicalOnly())
+        check(HybridCertificateValidator.validateHybridChain(hybridChain).accepted(), "hybrid chain");
+        check(HybridCertificateValidator.validateHybridChain(classicalChain, ValidationPolicy.classicalOnly())
                 .accepted(), "classical chain");
-        check(verificar(algoritmoPqc, parPqc, DADOS, assinaturaPqc), "ML-DSA signature");
-        check(verificar(algoritmoAssinaturaClassica, parClassico, DADOS, assinaturaClassica), "classical signature");
+        check(verify(pqcAlgorithm, pqcKeyPair, DATA, pqcSignature), "ML-DSA signature");
+        check(verify(classicalSignatureAlgorithm, classicalKeyPair, DATA, classicalSignature), "classical signature");
     }
 
 
     @Benchmark
-    public KeyPair geracaoChavesClassica() {
-        return HybridKeyGenerator.generateClassicalKeyPair(classico);
+    public KeyPair classicalKeyGeneration() {
+        return HybridKeyGenerator.generateClassicalKeyPair(classical);
     }
 
     @Benchmark
-    public KeyPair geracaoChavesMlDsa() {
-        return HybridKeyGenerator.generatePQCKeyPair(HybridAlgorithmPair.recommended(nivel).pqcAlgorithm());
+    public KeyPair mlDsaKeyGeneration() {
+        return HybridKeyGenerator.generatePQCKeyPair(HybridAlgorithmPair.recommended(securityLevel).pqcAlgorithm());
     }
 
     @Benchmark
-    public byte[] assinaturaClassica() throws Exception {
-        return assinar(algoritmoAssinaturaClassica, parClassico, proximaMensagem());
+    public byte[] classicalSigning() throws Exception {
+        return sign(classicalSignatureAlgorithm, classicalKeyPair, proximaMensagem());
     }
 
     @Benchmark
-    public byte[] assinaturaMlDsa() throws Exception {
-        return assinar(algoritmoPqc, parPqc, proximaMensagem());
+    public byte[] mlDsaSigning() throws Exception {
+        return sign(pqcAlgorithm, pqcKeyPair, proximaMensagem());
     }
 
     @Benchmark
-    public boolean verificacaoClassica() throws Exception {
-        return verificar(algoritmoAssinaturaClassica, parClassico, DADOS, assinaturaClassica);
+    public boolean classicalVerification() throws Exception {
+        return verify(classicalSignatureAlgorithm, classicalKeyPair, DATA, classicalSignature);
     }
 
     @Benchmark
-    public boolean verificacaoMlDsa() throws Exception {
-        return verificar(algoritmoPqc, parPqc, DADOS, assinaturaPqc);
+    public boolean mlDsaVerification() throws Exception {
+        return verify(pqcAlgorithm, pqcKeyPair, DATA, pqcSignature);
     }
 
 
     @Benchmark
-    public X509Certificate emissaoHibrida() throws Exception {
-        return acHibrida.issueCertificate(configFolha, chavesFolha);
+    public X509Certificate hybridIssuance() throws Exception {
+        return hybridCa.issueCertificate(leafConfig, leafKeys);
     }
 
     @Benchmark
-    public X509Certificate emissaoClassica() throws Exception {
-        return emitirClassico();
+    public X509Certificate classicalIssuance() throws Exception {
+        return issueClassical();
     }
 
     @Benchmark
-    public HybridChainValidationResult validacaoCadeiaHibrida() {
-        return HybridCertificateValidator.validateHybridChain(cadeiaHibrida);
+    public HybridChainValidationResult hybridChainValidation() {
+        return HybridCertificateValidator.validateHybridChain(hybridChain);
     }
 
     @Benchmark
-    public HybridChainValidationResult validacaoCadeiaClassica() {
-        return HybridCertificateValidator.validateHybridChain(cadeiaClassica, ValidationPolicy.classicalOnly());
+    public HybridChainValidationResult classicalChainValidation() {
+        return HybridCertificateValidator.validateHybridChain(classicalChain, ValidationPolicy.classicalOnly());
     }
 
 
     private byte[] proximaMensagem() {
         long c = contador++;
         for (int i = 0; i < 8; i++) {
-            mensagem[i] = (byte) (c >>> (8 * i));
+            message[i] = (byte) (c >>> (8 * i));
         }
-        return mensagem;
+        return message;
     }
 
-    private X509Certificate emitirClassico() throws Exception {
-        return HybridX509CertificateBuilder.builder(configFolha, chavesFolha)
-                .withIssuer(chavesAc, acClassica.getCertificate())
+    private X509Certificate issueClassical() throws Exception {
+        return HybridX509CertificateBuilder.builder(leafConfig, leafKeys)
+                .withIssuer(caKeys, classicalCa.getCertificate())
                 .withPQCExtensions(false)
                 .build();
     }
 
-    private static byte[] assinar(String algoritmo, KeyPair par, byte[] dados) throws Exception {
-        Signature s = Signature.getInstance(algoritmo, "BC");
-        s.initSign(par.getPrivate());
-        s.update(dados);
+    private static byte[] sign(String algorithm, KeyPair pair, byte[] data) throws Exception {
+        Signature s = Signature.getInstance(algorithm, "BC");
+        s.initSign(pair.getPrivate());
+        s.update(data);
         return s.sign();
     }
 
-    private static boolean verificar(String algoritmo, KeyPair par, byte[] dados, byte[] assinatura)
+    private static boolean verify(String algorithm, KeyPair pair, byte[] data, byte[] signature)
             throws Exception {
-        Signature s = Signature.getInstance(algoritmo, "BC");
-        s.initVerify(par.getPublic());
-        s.update(dados);
-        return s.verify(assinatura);
+        Signature s = Signature.getInstance(algorithm, "BC");
+        s.initVerify(pair.getPublic());
+        s.update(data);
+        return s.verify(signature);
     }
 
     private static void check(boolean condition, String what) {

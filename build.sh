@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# 🚀 Script de Compilação - PQC Hybrid Library v1.0.0-BETA
+# 🚀 Build Script - PQC Hybrid Library v1.0.0-BETA
 # Usage: ./build.sh [clean|test|package|install]
 
 set -e

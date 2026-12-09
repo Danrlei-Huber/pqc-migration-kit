@@ -1,6 +1,0 @@
-Folha: stripping
-Ordem de importação das raízes: classica-primeiro
-Configuração: native
-Raiz ligada: clássica
-Status: VALID
-  VALID: Signature verification successful.

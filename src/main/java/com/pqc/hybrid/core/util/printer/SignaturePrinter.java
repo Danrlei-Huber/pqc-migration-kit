@@ -21,9 +21,9 @@ import java.util.logging.Logger;
  * │   ├── Size: 256 bytes
  * │   └── Algorithm: ECDSA
  * ├── PQC Signature:
- * │   ├── Size: 3293 bytes
+ * │   ├── Size: 3309 bytes
  * │   └── Algorithm: ML-DSA-65
- * └── Total: 3549 bytes (3.5 KB)
+ * └── Total: 3565 bytes (3.5 KB)
  * ```
  *
  * @author PQC Hybrid Team

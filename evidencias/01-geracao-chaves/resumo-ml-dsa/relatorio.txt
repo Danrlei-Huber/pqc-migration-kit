@@ -1,6 +1,0 @@
-Tabela comparativa das variantes ML-DSA
-=======================================
-
-
-Artefatos gravados neste caso:
-  - tabela.txt

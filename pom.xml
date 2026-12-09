@@ -33,8 +33,8 @@
         <jacoco.version>0.8.10</jacoco.version>
         <slf4j.version>2.0.7</slf4j.version>
         <maven.surefire.version>3.0.0</maven.surefire.version>
-        <!-- Sobrepostas pelo profile 'validacao'; vazio = sem filtro por tag. -->
-        <surefire.excludedGroups>validacao</surefire.excludedGroups>
+        <!-- Overridden by the 'validation' profile; empty = no tag filter. -->
+        <surefire.excludedGroups>validation</surefire.excludedGroups>
         <surefire.groups></surefire.groups>
         <maven.failsafe.version>3.0.0</maven.failsafe.version>
         <maven.javadoc.version>3.5.0</maven.javadoc.version>
@@ -146,7 +146,7 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- A licença Apache 2.0 exige que LICENSE e NOTICE acompanhem o binário distribuído. -->
+            <!-- The Apache 2.0 license requires LICENSE and NOTICE to ship with the distributed binary. -->
             <resource>
                 <directory>${project.basedir}</directory>
                 <targetPath>META-INF</targetPath>
@@ -175,8 +175,8 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>${maven.jar.version}</version>
                 <configuration>
-                    <!-- Os exemplos rodam de target/classes (run-examples.sh); não fazem parte da biblioteca
-                         distribuída a quem a incorpora. -->
+                    <!-- The examples run from target/classes (run-examples.sh); they are not part of the
+                         library shipped to those who embed it. -->
                     <excludes>
                         <exclude>com/pqc/hybrid/examples/**</exclude>
                     </excludes>
@@ -193,9 +193,9 @@
                         <include>**/*Test.java</include>
                         <include>**/*Tests.java</include>
                     </includes>
-                    <!-- A campanha de validacao grava artefatos em evidencias/, que e
-                         versionado. Deixa-la no build padrao sujaria a arvore de trabalho a
-                         cada mvn test/verify, entao ela so roda via -Pvalidacao. -->
+                    <!-- The validation campaign writes artifacts to evidence/. Keeping it in the
+                         default build would dirty the working tree on every mvn test/verify,
+                         so it only runs via -Pvalidation. -->
                     <excludedGroups>${surefire.excludedGroups}</excludedGroups>
                     <groups>${surefire.groups}</groups>
                 </configuration>
@@ -212,7 +212,7 @@
                         <include>**/*ITest.java</include>
                         <include>**/*IntegrationTest.java</include>
                     </includes>
-                    <excludedGroups>validacao</excludedGroups>
+                    <excludedGroups>validation</excludedGroups>
                 </configuration>
                 <executions>
                     <execution>
@@ -347,14 +347,14 @@
 
     <!-- Benchmark Profile -->
     <profiles>
-        <!-- Campanha de validacao do modulo: executa somente as classes marcadas com
-             @Tag("validacao"), que gravam evidencia bruta em evidencias/.
-             Uso: mvn test -Pvalidacao -->
+        <!-- Module validation campaign: runs only the classes tagged
+             @Tag("validation"), which write raw evidence to evidence/.
+             Usage: mvn test -Pvalidation -->
         <profile>
-            <id>validacao</id>
+            <id>validation</id>
             <properties>
                 <surefire.excludedGroups></surefire.excludedGroups>
-                <surefire.groups>validacao</surefire.groups>
+                <surefire.groups>validation</surefire.groups>
             </properties>
         </profile>
 

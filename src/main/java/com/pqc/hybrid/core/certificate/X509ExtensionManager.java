@@ -3,10 +3,8 @@ package com.pqc.hybrid.core.certificate;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
-import org.bouncycastle.asn1.ASN1OctetString;
-import org.bouncycastle.asn1.ASN1Sequence;
+import org.bouncycastle.asn1.ASN1BitString;
 import org.bouncycastle.asn1.DERBitString;
-import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
@@ -126,12 +124,15 @@ public final class X509ExtensionManager {
             );
             extensions.put(ALT_SIGNATURE_VALUE_OID, altSigValExt);
 
+            // extnValue carries the DER SubjectPublicKeyInfo SEQUENCE itself (X.509 2019,
+            // subjectAltPublicKeyInfo); Extension(oid, critical, byte[]) adds the one OCTET STRING
+            // wrapper the extnValue field requires.
             SubjectPublicKeyInfo spki = new SubjectPublicKeyInfo(pqcAlgorithm, pqcPublicKeyBytes);
             byte[] spkiEncoded = spki.getEncoded();
             Extension altPubKeyExt = new Extension(
                     new ASN1ObjectIdentifier(SUBJECT_ALT_PUBKEY_INFO_OID),
                     critical,
-                    new DEROctetString(spkiEncoded)
+                    spkiEncoded
             );
             extensions.put(SUBJECT_ALT_PUBKEY_INFO_OID, altPubKeyExt);
 
@@ -149,13 +150,11 @@ public final class X509ExtensionManager {
             return null;
         }
 
-        AlgorithmIdentifier algId = AlgorithmIdentifier.getInstance(
-                ASN1Sequence.getInstance(altSigAlg.getParsedValue())
-        );
-        byte[] sigBytes = ((DERBitString) altSigVal.getParsedValue()).getOctets();
-        SubjectPublicKeyInfo spki = SubjectPublicKeyInfo.getInstance(
-                ASN1OctetString.getInstance(altPubKey.getParsedValue()).getOctets()
-        );
+        // Same representation the producers above write: AlgorithmIdentifier, BIT STRING and
+        // SubjectPublicKeyInfo directly inside extnValue.
+        AlgorithmIdentifier algId = AlgorithmIdentifier.getInstance(altSigAlg.getParsedValue());
+        byte[] sigBytes = ASN1BitString.getInstance(altSigVal.getParsedValue()).getOctets();
+        SubjectPublicKeyInfo spki = SubjectPublicKeyInfo.getInstance(altPubKey.getParsedValue());
 
         return new PQCExtensionsStructure(algId, sigBytes, spki);
     }
@@ -168,18 +167,24 @@ public final class X509ExtensionManager {
      */
     public void addAltSignatureValueExtension(byte[] signatureBytes, boolean critical) {
         Objects.requireNonNull(signatureBytes, "Signature bytes cannot be null");
-        Extension ext = new Extension(
-                new ASN1ObjectIdentifier(ALT_SIGNATURE_VALUE_OID),
-                critical,
-                new DEROctetString(signatureBytes)
-        );
-        extensions.put(ALT_SIGNATURE_VALUE_OID, ext);
+        try {
+            // altSignatureValue is a BIT STRING, encoded exactly as addPQCExtensions does.
+            Extension ext = new Extension(
+                    new ASN1ObjectIdentifier(ALT_SIGNATURE_VALUE_OID),
+                    critical,
+                    new DERBitString(signatureBytes).getEncoded()
+            );
+            extensions.put(ALT_SIGNATURE_VALUE_OID, ext);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to create alternative signature value extension", e);
+        }
     }
 
     /**
      * Adds the subject alternative public key info extension.
      *
-     * @param publicKeyBytes the PQC public key bytes
+     * @param publicKeyBytes the DER-encoded SubjectPublicKeyInfo of the PQC public key
+     *                       (e.g. {@code PublicKey.getEncoded()}); it becomes the extnValue content
      * @param critical whether the extension is critical
      */
     public void addSubjectAltPublicKeyInfoExtension(byte[] publicKeyBytes, boolean critical) {
@@ -187,7 +192,7 @@ public final class X509ExtensionManager {
         Extension ext = new Extension(
                 new ASN1ObjectIdentifier(SUBJECT_ALT_PUBKEY_INFO_OID),
                 critical,
-                new DEROctetString(publicKeyBytes)
+                publicKeyBytes
         );
         extensions.put(SUBJECT_ALT_PUBKEY_INFO_OID, ext);
     }
