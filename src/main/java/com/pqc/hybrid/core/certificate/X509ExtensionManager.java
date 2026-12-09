@@ -1,5 +1,7 @@
 package com.pqc.hybrid.core.certificate;
 
+import org.bouncycastle.asn1.ASN1Encodable;
+import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1BitString;
 import org.bouncycastle.asn1.DERBitString;
@@ -42,6 +44,40 @@ public final class X509ExtensionManager {
      */
     public static String getSubjectAltPubKeyInfoOID() {
         return SUBJECT_ALT_PUBKEY_INFO_OID;
+    }
+
+    /**
+     * Adds a generic X.509 extension whose value is already DER-encoded.
+     *
+     * <p>Extensions managed here are emitted by the certificate/CSR builders through the
+     * {@code withExtensionManager(...)} hooks. The three Catalyst extension OIDs
+     * (2.5.29.72/73/74) are reserved: the builders generate them from the actual signers and
+     * ignore caller-supplied values for those OIDs.
+     *
+     * @param oid the extension OID
+     * @param critical whether the extension is critical
+     * @param derEncodedValue the DER-encoded value placed in the extension's OCTET STRING
+     */
+    public void addExtension(String oid, boolean critical, byte[] derEncodedValue) {
+        Objects.requireNonNull(oid, "Extension OID cannot be null");
+        Objects.requireNonNull(derEncodedValue, "Extension value cannot be null");
+        extensions.put(oid, new Extension(new ASN1ObjectIdentifier(oid), critical, derEncodedValue));
+    }
+
+    /**
+     * Adds a generic X.509 extension, DER-encoding the supplied ASN.1 value.
+     *
+     * @param oid the extension OID
+     * @param critical whether the extension is critical
+     * @param value the ASN.1 value to encode
+     */
+    public void addExtension(String oid, boolean critical, ASN1Encodable value) {
+        Objects.requireNonNull(value, "Extension value cannot be null");
+        try {
+            addExtension(oid, critical, value.toASN1Primitive().getEncoded(ASN1Encoding.DER));
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Failed to DER-encode extension value for " + oid, e);
+        }
     }
 
     /**

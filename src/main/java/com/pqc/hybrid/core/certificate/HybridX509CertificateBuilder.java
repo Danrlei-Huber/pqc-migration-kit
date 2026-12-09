@@ -17,6 +17,7 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
+import com.pqc.hybrid.core.common.oid.AlgorithmOIDRegistry;
 import com.pqc.hybrid.core.config.ClassicalAlgorithm;
 import com.pqc.hybrid.core.config.CryptographicProviderFactory;
 import com.pqc.hybrid.core.config.HybridCertificateConfig;
@@ -30,8 +31,12 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.logging.Logger;
 
 /**
@@ -77,6 +82,11 @@ public final class HybridX509CertificateBuilder {
         this.extensionManager = new X509ExtensionManager();
     }
 
+    /**
+     * Supplies additional X.509 extensions to be emitted in the certificate. Extensions with
+     * Catalyst OIDs (2.5.29.72/73/74) are ignored because the builder derives them from the
+     * actual signers; other OIDs replace any built-in extension with the same OID.
+     */
     public HybridX509CertificateBuilder withExtensionManager(X509ExtensionManager manager) {
         this.extensionManager = Objects.requireNonNull(manager, "Extension manager cannot be null");
         return this;
@@ -105,6 +115,12 @@ public final class HybridX509CertificateBuilder {
      * otherwise the subject's for a self-signed certificate), then delegates to the Layer 1 core.
      */
     public X509Certificate build() throws CertificateException {
+        if (!config.isIncludePrimarySignature()) {
+            throw new CertificateException(
+                    "A primary classical signature is required by the X.509 certificate format");
+        }
+        boolean includeAlternative = includePQCExtensions && config.isIncludeAlternativeSignature();
+
         HybridKeyPair signingKeyPair = (issuerKeyPair != null) ? issuerKeyPair : keyPair;
 
         ContentSigner classicalSigner;
@@ -114,7 +130,7 @@ public final class HybridX509CertificateBuilder {
             classicalSigner = new JcaContentSignerBuilder(getClassicalSignatureAlgorithmName(signingKeyPair))
                     .setProvider("BC")
                     .build(signingKeyPair.getClassicalPrivateKey());
-            if (includePQCExtensions) {
+            if (includeAlternative) {
                 altSigner = new JcaContentSignerBuilder(getPQCSignatureAlgorithmName(signingKeyPair))
                         .setProvider("BC")
                         .build(signingKeyPair.getPQCPrivateKey());
@@ -126,9 +142,10 @@ public final class HybridX509CertificateBuilder {
         return build(
                 config,
                 keyPair.getClassicalPublicKey(),
-                includePQCExtensions ? keyPair.getPQCPublicKey() : null,
+                includeAlternative ? keyPair.getPQCPublicKey() : null,
                 new HybridSigner(classicalSigner, altSigner),
-                issuerCertificate);
+                issuerCertificate,
+                extensionManager);
     }
 
     /**
@@ -161,10 +178,30 @@ public final class HybridX509CertificateBuilder {
             PublicKey subjectPqcPublicKey,
             HybridSigner issuerSigner,
             X509Certificate issuerCertificate) throws CertificateException {
+        return build(config, subjectClassicalPublicKey, subjectPqcPublicKey, issuerSigner,
+                issuerCertificate, new X509ExtensionManager());
+    }
+
+    /**
+     * Layer 1 core with additional caller-supplied X.509 extensions. Catalyst extension OIDs
+     * (2.5.29.72/73/74) are reserved and generated from the signers; other OIDs are emitted
+     * as provided, replacing any built-in extension with the same OID.
+     *
+     * @param extensionManager additional extensions, or an empty manager for none
+     * @see #build(HybridCertificateConfig, PublicKey, PublicKey, HybridSigner, X509Certificate)
+     */
+    public static X509Certificate build(
+            HybridCertificateConfig config,
+            PublicKey subjectClassicalPublicKey,
+            PublicKey subjectPqcPublicKey,
+            HybridSigner issuerSigner,
+            X509Certificate issuerCertificate,
+            X509ExtensionManager extensionManager) throws CertificateException {
 
         Objects.requireNonNull(config, "Config cannot be null");
         Objects.requireNonNull(subjectClassicalPublicKey, "Subject classical public key cannot be null");
         Objects.requireNonNull(issuerSigner, "Issuer signer cannot be null");
+        Objects.requireNonNull(extensionManager, "Extension manager cannot be null");
 
         boolean includePQCExtensions = issuerSigner.hasPqc();
         if (includePQCExtensions) {
@@ -187,7 +224,8 @@ public final class HybridX509CertificateBuilder {
                     issuer, serialNumber, notBefore, notAfter, subject,
                     subjectClassicalPublicKey);
 
-            addExtensions(certBuilder, config, subjectClassicalPublicKey, issuerCertificate);
+            Set<String> emittedOids = addExtensions(certBuilder, config, subjectClassicalPublicKey, issuerCertificate);
+            addManagedExtensions(certBuilder, extensionManager, emittedOids);
 
             X509CertificateHolder holder;
             if (includePQCExtensions) {
@@ -226,15 +264,17 @@ public final class HybridX509CertificateBuilder {
         return new X500Name(config.getIssuerDN());
     }
 
-    private static void addExtensions(X509v3CertificateBuilder certBuilder,
-                                      HybridCertificateConfig config,
-                                      PublicKey subjectClassicalPublicKey,
-                                      X509Certificate issuerCertificate) throws Exception {
+    private static Set<String> addExtensions(X509v3CertificateBuilder certBuilder,
+                                             HybridCertificateConfig config,
+                                             PublicKey subjectClassicalPublicKey,
+                                             X509Certificate issuerCertificate) throws Exception {
         JcaX509ExtensionUtils extUtils = new JcaX509ExtensionUtils();
+        Set<String> emittedOids = new HashSet<>();
 
         // Subject Key Identifier (from the subject's classical public key).
         certBuilder.addExtension(Extension.subjectKeyIdentifier, false,
                 extUtils.createSubjectKeyIdentifier(subjectClassicalPublicKey));
+        emittedOids.add(Extension.subjectKeyIdentifier.getId());
 
         // Authority Key Identifier (issuer's, or self when self-signed).
         if (issuerCertificate != null) {
@@ -244,6 +284,7 @@ public final class HybridX509CertificateBuilder {
             certBuilder.addExtension(Extension.authorityKeyIdentifier, false,
                     extUtils.createAuthorityKeyIdentifier(subjectClassicalPublicKey));
         }
+        emittedOids.add(Extension.authorityKeyIdentifier.getId());
 
         boolean isCA = config.isCertificateAuthority();
 
@@ -252,6 +293,7 @@ public final class HybridX509CertificateBuilder {
                 ? (KeyUsage.digitalSignature | KeyUsage.keyCertSign | KeyUsage.cRLSign)
                 : (KeyUsage.digitalSignature | KeyUsage.nonRepudiation);
         certBuilder.addExtension(Extension.keyUsage, true, new KeyUsage(keyUsageBits));
+        emittedOids.add(Extension.keyUsage.getId());
 
         // Basic Constraints.
         BasicConstraints basicConstraints;
@@ -263,6 +305,7 @@ public final class HybridX509CertificateBuilder {
             basicConstraints = new BasicConstraints(false);
         }
         certBuilder.addExtension(Extension.basicConstraints, true, basicConstraints);
+        emittedOids.add(Extension.basicConstraints.getId());
 
         // Extended Key Usage only for end-entity (leaf) certificates.
         if (!isCA) {
@@ -270,6 +313,7 @@ public final class HybridX509CertificateBuilder {
                     KeyPurposeId.id_kp_serverAuth,
                     KeyPurposeId.id_kp_clientAuth
             }));
+            emittedOids.add(Extension.extendedKeyUsage.getId());
         }
 
         // Subject Alternative Name (DNS names and IP addresses).
@@ -282,9 +326,30 @@ public final class HybridX509CertificateBuilder {
             }
             certBuilder.addExtension(Extension.subjectAlternativeName, false,
                     new GeneralNames(names.toArray(new GeneralName[0])));
+            emittedOids.add(Extension.subjectAlternativeName.getId());
         }
 
         logger.fine("Added X.509v3 extensions (CA=" + isCA + ", SANs=" + (sans == null ? 0 : sans.size()) + ")");
+        return emittedOids;
+    }
+
+    private static void addManagedExtensions(X509v3CertificateBuilder certBuilder,
+                                             X509ExtensionManager extensionManager,
+                                             Set<String> emittedOids) throws Exception {
+        Map<String, Extension> extensions = new TreeMap<>(extensionManager.getAllExtensions());
+        for (Map.Entry<String, Extension> entry : extensions.entrySet()) {
+            String oid = entry.getKey();
+            if (AlgorithmOIDRegistry.isHybridExtension(oid)) {
+                logger.fine("Ignoring caller-supplied Catalyst extension " + oid
+                        + "; it is generated from the signers");
+                continue;
+            }
+            if (emittedOids.contains(oid)) {
+                certBuilder.replaceExtension(entry.getValue());
+            } else {
+                certBuilder.addExtension(entry.getValue());
+            }
+        }
     }
 
     private static boolean looksLikeIpAddress(String value) {

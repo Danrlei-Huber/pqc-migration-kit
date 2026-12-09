@@ -45,7 +45,6 @@ class Layer1ExternalSignerTest extends BaseTest {
         CryptographicProviderFactory.initialize();
     }
 
-    // --- helpers -----------------------------------------------------------------
 
     private static HybridKeyPair newHybridKeyPair() throws Exception {
         KeyPairGenerator ecGen = KeyPairGenerator.getInstance("EC", "BC");
@@ -91,7 +90,6 @@ class Layer1ExternalSignerTest extends BaseTest {
         @Override public byte[] getSignature() { signCalls++; return delegate.getSignature(); }
     }
 
-    // --- certificate tests -------------------------------------------------------
 
     @Test
     @DisplayName("Layer 1 self-signed cert with external signers is structurally equivalent to Layer 2")
@@ -167,7 +165,6 @@ class Layer1ExternalSignerTest extends BaseTest {
         assertThat(HybridCertificateValidator.validateSignature(cert, kp.getClassicalPublicKey())).isTrue();
     }
 
-    // --- CSR tests ---------------------------------------------------------------
 
     @Test
     @DisplayName("Layer 1 CSR built with external signers has a valid classical signature and PQC attributes")
@@ -203,7 +200,6 @@ class Layer1ExternalSignerTest extends BaseTest {
                 new JcaContentVerifierProviderBuilder().setProvider("BC").build(kp.getClassicalPublicKey()))).isTrue();
     }
 
-    // --- facade overloads --------------------------------------------------------
 
     @Test
     @DisplayName("Facade Layer 1 overloads issue a verifiable hybrid cert and CSR")
@@ -233,7 +229,6 @@ class Layer1ExternalSignerTest extends BaseTest {
         assertThat(csr.getAttributes()).isNotEmpty();
     }
 
-    // --- HybridSigner record -----------------------------------------------------
 
     @Test
     @DisplayName("HybridSigner rejects a null classical signer and reports PQC presence")

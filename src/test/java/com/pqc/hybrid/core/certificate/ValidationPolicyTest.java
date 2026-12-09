@@ -56,7 +56,6 @@ class ValidationPolicyTest {
         leafKeys = api.generateHybridKeyPair(pair);
     }
 
-    // ------------------------------------------------------------------ fixtures
 
     private static X509Certificate rootCertificate(HybridAlgorithmPair pair, HybridKeyPair keys,
                                                    String dn) throws Exception {
@@ -117,7 +116,6 @@ class ValidationPolicyTest {
         return leaf(HybridSigner.classicalOnly(classicalSigner(caKeys)), caCert);
     }
 
-    // ------------------------------------------------------------------ the policy object
 
     @Nested
     @DisplayName("construction")
@@ -159,7 +157,6 @@ class ValidationPolicyTest {
         }
     }
 
-    // ------------------------------------------------------------------ chain validation
 
     @Nested
     @DisplayName("validateHybridChain")
@@ -256,7 +253,6 @@ class ValidationPolicyTest {
         }
     }
 
-    // ------------------------------------------------------------------ single-link validation
 
     @Nested
     @DisplayName("validateAgainstIssuer")
@@ -316,7 +312,6 @@ class ValidationPolicyTest {
         }
     }
 
-    // ------------------------------------------------------------------ facade
 
     @Test
     @DisplayName("the facade exposes the policy overloads")

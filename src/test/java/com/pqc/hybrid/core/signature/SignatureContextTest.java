@@ -52,7 +52,6 @@ class SignatureContextTest extends BaseTest {
         keyPair = api.generateHybridKeyPair(HybridAlgorithmPair.recommended(192));
     }
 
-    // ---------------------------------------------------------------- context
 
     @Test
     @DisplayName("a signature made under one context does not verify under another")
@@ -124,7 +123,6 @@ class SignatureContextTest extends BaseTest {
         }
     }
 
-    // ---------------------------------------------------------------- algorithm selection
 
     @Test
     @DisplayName("the parameter set declared in the signature pair does not steer verification")
@@ -159,7 +157,6 @@ class SignatureContextTest extends BaseTest {
         assertThat(HybridSignatureManager.verify(DATA, forged, keyPair)).isFalse();
     }
 
-    // ---------------------------------------------------------------- RSA security levels
 
     @Test
     @DisplayName("classical security levels follow NIST SP 800-57")

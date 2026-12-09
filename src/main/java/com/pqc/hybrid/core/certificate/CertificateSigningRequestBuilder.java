@@ -1,19 +1,25 @@
 package com.pqc.hybrid.core.certificate;
 
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.ExtensionsGenerator;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
 import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
+import com.pqc.hybrid.core.common.oid.AlgorithmOIDRegistry;
 import com.pqc.hybrid.core.config.ClassicalAlgorithm;
 import com.pqc.hybrid.core.config.CryptographicProviderFactory;
 import com.pqc.hybrid.core.keygen.HybridKeyPair;
 import com.pqc.hybrid.core.exception.CertificateException;
 
 import java.security.PublicKey;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.logging.Logger;
 
 /**
@@ -49,7 +55,9 @@ public final class CertificateSigningRequestBuilder {
     }
 
     /**
-     * Sets a custom extension manager.
+     * Sets a custom extension manager. Non-Catalyst extensions are emitted in the PKCS#10
+     * {@code extensionRequest} attribute; Catalyst OIDs (2.5.29.72/73/74) are generated from the
+     * signers and caller-supplied values for those OIDs are ignored.
      */
     public CertificateSigningRequestBuilder withExtensionManager(X509ExtensionManager manager) {
         this.extensionManager = Objects.requireNonNull(manager, "Extension manager cannot be null");
@@ -79,7 +87,7 @@ public final class CertificateSigningRequestBuilder {
         }
 
         return build(subjectDN, keyPair.getClassicalPublicKey(), keyPair.getPQCPublicKey(),
-                new HybridSigner(classicalSigner, altSigner));
+                new HybridSigner(classicalSigner, altSigner), extensionManager);
     }
 
     /**
@@ -102,10 +110,29 @@ public final class CertificateSigningRequestBuilder {
             PublicKey subjectClassicalPublicKey,
             PublicKey subjectPqcPublicKey,
             HybridSigner signer) throws CertificateException {
+        return build(subjectDN, subjectClassicalPublicKey, subjectPqcPublicKey, signer,
+                new X509ExtensionManager());
+    }
+
+    /**
+     * Layer 1 core with additional caller-supplied PKCS#10 extensions. Extensions are emitted
+     * in the {@code extensionRequest} attribute; Catalyst OIDs (2.5.29.72/73/74) are reserved
+     * and generated from the signers.
+     *
+     * @param extensionManager additional extensions, or an empty manager for none
+     * @see #build(String, PublicKey, PublicKey, HybridSigner)
+     */
+    public static PKCS10CertificationRequest build(
+            String subjectDN,
+            PublicKey subjectClassicalPublicKey,
+            PublicKey subjectPqcPublicKey,
+            HybridSigner signer,
+            X509ExtensionManager extensionManager) throws CertificateException {
 
         Objects.requireNonNull(subjectDN, "Subject DN cannot be null");
         Objects.requireNonNull(subjectClassicalPublicKey, "Subject classical public key cannot be null");
         Objects.requireNonNull(signer, "Signer cannot be null");
+        Objects.requireNonNull(extensionManager, "Extension manager cannot be null");
 
         boolean includePQC = signer.hasPqc();
         if (includePQC) {
@@ -119,6 +146,7 @@ public final class CertificateSigningRequestBuilder {
             X500Name subject = new X500Name(subjectDN);
             JcaPKCS10CertificationRequestBuilder csrBuilder =
                     new JcaPKCS10CertificationRequestBuilder(subject, subjectClassicalPublicKey);
+            addManagedExtensions(csrBuilder, extensionManager);
 
             PKCS10CertificationRequest csr;
             if (includePQC) {
@@ -137,6 +165,21 @@ public final class CertificateSigningRequestBuilder {
             throw e;
         } catch (Exception e) {
             throw new CertificateException("Failed to build hybrid PKCS#10 CSR", e);
+        }
+    }
+
+    private static void addManagedExtensions(JcaPKCS10CertificationRequestBuilder csrBuilder,
+                                             X509ExtensionManager extensionManager) {
+        ExtensionsGenerator extensionsGenerator = new ExtensionsGenerator();
+        Map<String, Extension> extensions = new TreeMap<>(extensionManager.getAllExtensions());
+        for (Map.Entry<String, Extension> entry : extensions.entrySet()) {
+            if (!AlgorithmOIDRegistry.isHybridExtension(entry.getKey())) {
+                extensionsGenerator.addExtension(entry.getValue());
+            }
+        }
+        if (!extensionsGenerator.isEmpty()) {
+            csrBuilder.setAttribute(PKCSObjectIdentifiers.pkcs_9_at_extensionRequest,
+                    extensionsGenerator.generate());
         }
     }
 

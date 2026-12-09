@@ -52,7 +52,7 @@ public enum ClassicalAlgorithm {
     private final String algorithmName;
     private final int keySize;        // in bits
     private final String oid;
-    private final String signatureAlgorithm;  // for signature operations
+    private final String signatureAlgorithm;
     /**
      * Equivalent symmetric security in bits, per NIST SP 800-57 Part 1 Rev 5, Table 2:
      * RSA-2048 gives 112 bits, RSA-3072 gives 128, and RSA-4096 sits between the 128- and

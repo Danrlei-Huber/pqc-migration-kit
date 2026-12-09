@@ -1,9 +1,9 @@
 # pqc-migration-kit 
 
-**Version**: 1.0.0-BETA  
-**Date**: April 14, 2026  
-**Language**: Java 21  
-**Framework**: BouncyCastle 1.84  
+**Version**: 1.0.0-BETA\
+**Date**: November 27, 2026\
+**Language**: Java 21\
+**Framework**: BouncyCastle 1.84\
 
 ---
 
@@ -28,7 +28,7 @@ in scope.
 | **RFC 5280 Compliant** | Standard X.509 v3 extensions |
 | **Modular** | Architecture cleanly separated by concern |
 | **Type-Safe** | Algorithm enums with compile-time validation |
-| **Immutable** | Java 17+ records for safety |
+| **Immutable** | Final classes and Java 21 records for safety |
 | **Zero-Copy** | Automatic cloning of sensitive arrays |
 | **Extensible** | Factory pattern for new algorithms |
 
@@ -66,7 +66,7 @@ src/main/java/com/pqc/hybrid/core/
 ├── config/                       [Configuration]
 │   ├── ClassicalAlgorithm        ← Enum: RSA-2048, ECDSA-P256, etc
 │   ├── PQCAlgorithm              ← Enum: ML-DSA-44, ML-DSA-65, ML-DSA-87
-│   ├── HybridAlgorithmPair       ← Record: combines classical + PQC
+│   ├── HybridAlgorithmPair       ← record: combines classical + PQC
 │   ├── HybridCertificateConfig   ← Config builder for certs
 │   └── CryptographicProviderFactory ← Initializes BouncyCastle
 │
@@ -90,17 +90,17 @@ src/main/java/com/pqc/hybrid/core/
 
 > **Note:** the production flow uses the **Catalyst** model (ITU-T X.509 alternative
 > signature, extensions `2.5.29.72/73/74`) via `DualSignatureStrategy`. See
-> [Experimental Components](#experimental-components) for what is not yet stable.
+> [Scope and removed components](#scope-and-removed-components) for what is outside the active flow.
 
 ---
 
-## Experimental Components
+## Scope and removed components
 
-There are no experimental components in this version. The **ML-DSA** wrappers
-(`MLDSASigner`/`MLDSAVerifier`, package `signature.ml_dsa`) used to be on this list and are
-now on the active path: every ML-DSA signing and verification in `HybridSignatureManager`
-and `HybridCertificateValidator` goes through them. Both accept keys of all three parameter
-sets (ML-DSA-44/65/87).
+The production flow is the **Catalyst** model (`DualSignatureStrategy`), with ML-DSA as the
+only PQC scheme. The `MLDSASigner`/`MLDSAVerifier` wrappers (`signature.ml_dsa`) are low-level
+and are used by `HybridSignatureManager` and `HybridCertificateValidator`; they are not exposed
+as an alternative API by the facade. Both accept keys of all three parameter sets
+(ML-DSA-44/65/87).
 
 > The *composite* signature (`draft-ietf-lamps-pq-composite-sigs`) and the `migration`
 > package (a skeleton with no implementation) were **removed** in this version: they were
@@ -151,9 +151,17 @@ System.out.println("Key pair: " + keyPair.getLabel());
 ### 4. Sign Data with Both Algorithms
 
 ```java
-byte[] data = "Important message".getBytes();
-HybridSignaturePair signature = api.signData(data, keyPair);
+import com.pqc.hybrid.core.signature.HybridSignatureManager;
+import com.pqc.hybrid.core.signature.HybridSignaturePair;
 
+byte[] data = "Important message".getBytes();
+
+// The facade returns the envelope: [4-byte length][classical][PQC]
+byte[] envelope = api.signData(data, keyPair);
+System.out.println("Envelope: " + envelope.length + " bytes");
+
+// To inspect the two halves separately:
+HybridSignaturePair signature = HybridSignatureManager.sign(data, keyPair);
 System.out.println("Classical signature: " + signature.getClassicalSignatureSize() + " bytes");
 System.out.println("PQC signature: " + signature.getPQCSignatureSize() + " bytes");
 ```
@@ -162,8 +170,11 @@ System.out.println("PQC signature: " + signature.getPQCSignatureSize() + " bytes
 
 ```java
 // Both signatures must be valid
-boolean isValid = api.verifySignature(data, signature, keyPair);
+boolean isValid = api.verifySignature(data, envelope, keyPair);
 System.out.println("Signature valid: " + isValid);
+
+// The pair returned by HybridSignatureManager can be verified too
+boolean pairValid = HybridSignatureManager.verify(data, signature, keyPair);
 ```
 
 ### 6. Generate a Hybrid X.509 Certificate
@@ -179,7 +190,7 @@ HybridCertificateConfig config = HybridCertificateConfig.builder()
 
 X509Certificate cert = api.generateHybridCertificate(config, keyPair);
 
-System.out.println("Certificate issued to: " + cert.getSubjectDN());
+System.out.println("Certificate issued to: " + cert.getSubjectX500Principal());
 System.out.println("Valid until: " + cert.getNotAfter());
 ```
 
@@ -219,9 +230,9 @@ PublicKey classicalPubKey = hybridPair.getClassicalPublicKey();
 PublicKey pqcPubKey = hybridPair.getPQCPublicKey();
 ```
 
-#### `HybridKeyPair` (Record)
+#### `HybridKeyPair` (immutable final class)
 
-Immutable; holds both key pairs.
+Holds both key pairs.
 
 **Getters**:
 
@@ -251,13 +262,19 @@ String getLabel()  // "ECDSA + ML-DSA-65"
 public static HybridSignaturePair sign(byte[] data, HybridKeyPair keyPair)
     throws PQCHybridException
 
-// Verify a signature (both must be valid)
-public static boolean verify(byte[] data, HybridSignaturePair signature, 
+// Sign with a FIPS 204 context (ctx, up to 255 bytes)
+public static HybridSignaturePair sign(byte[] data, HybridKeyPair keyPair, byte[] context)
+    throws PQCHybridException
+
+// Verify a signature (both must be valid); there is an overload with byte[] context
+public static boolean verify(byte[] data, HybridSignaturePair signature,
                             HybridKeyPair keyPair)
     throws InvalidSignatureException
 
-// Get information about a signature
-public static SignatureMetadata getSignatureMetadata(HybridSignaturePair signature)
+// Verify only the classical half (compatibility check)
+public static boolean verifyClassicalOnly(byte[] data, HybridSignaturePair signature,
+                                         HybridKeyPair keyPair)
+    throws InvalidSignatureException
 ```
 
 **Example**:
@@ -273,7 +290,7 @@ HybridSignaturePair sig = HybridSignatureManager.sign(data, keyPair);
 boolean valid = HybridSignatureManager.verify(data, sig, keyPair);
 ```
 
-#### `HybridSignaturePair` (Record)
+#### `HybridSignaturePair` (immutable final class)
 
 Holds both signatures over the same document.
 
@@ -288,6 +305,8 @@ byte[] getMessageHash()
 int getClassicalSignatureSize()
 int getPQCSignatureSize()
 long getSignatureTime()
+int getTotalSize()
+String getLabel()
 ```
 
 ---
@@ -305,9 +324,12 @@ public HybridX509CertificateBuilder(
     HybridCertificateConfig config, 
     HybridKeyPair keyPair)
 
-// Customize extensions
+// Add/replace extensions (the Catalyst OIDs 2.5.29.72/73/74 are generated by the builder)
 public HybridX509CertificateBuilder withExtensionManager(
     X509ExtensionManager manager)
+
+// Issue a classical-only signature
+public HybridX509CertificateBuilder withPQCExtensions(boolean include)
 
 // Build the certificate
 public X509Certificate build() throws CertificateException
@@ -408,6 +430,7 @@ Builder for PKCS#10 CSRs (Certificate Signing Requests).
 ```java
 public CertificateSigningRequestBuilder(String subjectDN, HybridKeyPair keyPair)
 
+// Non-Catalyst extensions go into the PKCS#10 extensionRequest attribute
 public CertificateSigningRequestBuilder withExtensionManager(X509ExtensionManager manager)
 
 public PKCS10CertificationRequest build() throws CertificateException
@@ -441,6 +464,10 @@ public void addPQCExtensions(AlgorithmIdentifier pqcAlgorithm, byte[] pqcSignatu
 
 // Read the three extensions back (null if any is missing)
 public PQCExtensionsStructure buildPQCExtensionsStructure() throws IOException
+
+// Add a generic extension (value already DER, or an ASN.1 value)
+public void addExtension(String oid, boolean critical, byte[] derEncodedValue)
+public void addExtension(String oid, boolean critical, ASN1Encodable value)
 
 // Add the alternative algorithm extension
 public void addAltSignatureAlgorithmExtension(String algorithmOID, boolean critical)
@@ -523,7 +550,7 @@ ECDSA_P521("ECDSA", 521, "1.2.840.10045.2.1", 256 bits)
 ```java
 String getAlgorithmName()
 int getKeySize()
-String getOID()
+String getOid()
 String getSignatureAlgorithm()
 int getSecurityLevel()
 ```
@@ -545,10 +572,10 @@ ML_DSA_87("ML-DSA-87", "2.16.840.1.101.3.4.3.19", 256 bits)
 
 ```java
 String getName()
-String getOID()
+String getOid()
 int getSecurityLevel()
 int getPublicKeySize()
-AlgorithmCategory getCategory()  // SIGNATURE or KEM
+AlgorithmCategory getCategory()  // currently SIGNATURE
 ```
 
 #### `HybridAlgorithmPair` (Record)
@@ -595,9 +622,13 @@ public Builder withAlgorithmPair(HybridAlgorithmPair pair)
 public Builder withSubjectDN(String dn)
 public Builder withIssuerDN(String dn)
 public Builder withValidityDays(long days)
-public Builder withSerialNumber(int serial)
-public Builder includePrimarySignature(boolean include)
-public Builder includeAlternativeSignature(boolean include)
+public Builder withSerialNumber(BigInteger serial)
+public Builder withSubjectAltNames(List<String> names)
+public Builder asCertificateAuthority(boolean isCA)
+public Builder withPathLenConstraint(int pathLen)
+public Builder withIncludePrimarySignature(boolean include)
+public Builder withIncludeAlternativeSignature(boolean include)
+public Builder withAltSignatureExtensionsCritical(boolean critical)
 public HybridCertificateConfig build()
 ```
 
@@ -609,9 +640,14 @@ HybridCertificateConfig config = HybridCertificateConfig.builder()
     .withSubjectDN("CN=secure.example.com,O=SecureOrg,C=US")
     .withIssuerDN("CN=Root CA,O=SecureOrg,C=US")
     .withValidityDays(730)  // 2 years
-    .withSerialNumber(1001)
+    .withSerialNumber(java.math.BigInteger.valueOf(1001))
     .build();
 ```
+
+> `withIncludeAlternativeSignature(false)` issues a classical-only certificate (no `2.5.29.72/73/74`).
+> `withIncludePrimarySignature(false)` is rejected by the certificate builder: X.509 always
+> requires the primary signature. By default extensions `73/74` are **non-critical**;
+> `withAltSignatureExtensionsCritical(true)` turns on strict mode.
 
 ---
 
@@ -832,7 +868,7 @@ public class GenerateCertificateExample {
         
         // 4. Generate the certificate
         X509Certificate cert = api.generateHybridCertificate(config, keyPair);
-        System.out.println("Certificate for: " + cert.getSubjectDN());
+        System.out.println("Certificate for: " + cert.getSubjectX500Principal());
         System.out.println("Valid until: " + cert.getNotAfter());
     }
 }
@@ -854,19 +890,17 @@ public class SignAndVerifyExample {
         // Data to sign
         byte[] data = "Important message".getBytes();
         
-        // Sign
-        var signature = api.signData(data, keyPair);
-        System.out.println("Signed with: " + signature.getLabel());
-        System.out.println("  Classical: " + signature.getClassicalSignatureSize() + " B");
-        System.out.println("  PQC: " + signature.getPQCSignatureSize() + " B");
+        // Sign (byte[] envelope)
+        byte[] envelope = api.signData(data, keyPair);
+        System.out.println("Envelope: " + envelope.length + " B");
         
         // Verify
-        boolean valid = api.verifySignature(data, signature, keyPair);
+        boolean valid = api.verifySignature(data, envelope, keyPair);
         System.out.println("Signature valid: " + valid);
         
         // Try with tampered data
         byte[] tamperedData = "Tampered message".getBytes();
-        boolean validTampered = api.verifySignature(tamperedData, signature, keyPair);
+        boolean validTampered = api.verifySignature(tamperedData, envelope, keyPair);
         System.out.println("Tampering detected: " + !validTampered);
     }
 }
@@ -905,17 +939,22 @@ public class ValidateCertificateExample {
 
 ## Tests
 
-The library includes unit tests with JUnit 5:
+The library includes unit tests with JUnit 5 and integration tests with Failsafe. The default
+build (`mvn verify`) runs the unit and integration tests and enforces the 75% JaCoCo gate. The
+evidence campaign is outside the default build: 28 tests with `mvn test -Pvalidation`.
 
 ```bash
-# Run all tests
+# Full build (unit + integration + JaCoCo)
+mvn -B clean verify
+
+# Unit tests only
 mvn test
 
 # Run a specific test
 mvn test -Dtest=HybridKeyGeneratorTest
 
-# Verbose
-mvn test -X
+# Evidence campaign without writing into the repository
+mvn test -Pvalidation -Dvalidation.output=/tmp/pqc-validation
 ```
 
 Test locations:
@@ -925,7 +964,9 @@ src/test/java/com/pqc/hybrid/core/
 ├── signature/
 ├── certificate/
 ├── config/
-└── common/
+├── common/
+├── validation/       ← -Pvalidation campaign
+└── benchmark/        ← JMH (-Pbenchmark)
 ```
 
 Security regression tests, in `certificate/`:

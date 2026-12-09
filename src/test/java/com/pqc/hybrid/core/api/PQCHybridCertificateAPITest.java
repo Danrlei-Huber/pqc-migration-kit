@@ -32,7 +32,6 @@ class PQCHybridCertificateAPITest {
         keyPair = api.generateHybridKeyPair(128);
     }
 
-    // ---- lifecycle / metadata -------------------------------------------------
 
     @Test
     @DisplayName("initialize should be idempotent and flip isInitialized")
@@ -75,7 +74,6 @@ class PQCHybridCertificateAPITest {
                 .isInstanceOf(NullPointerException.class);
     }
 
-    // ---- key generation -------------------------------------------------------
 
     @Test
     @DisplayName("key generation overloads should all produce complete pairs")
@@ -88,7 +86,6 @@ class PQCHybridCertificateAPITest {
                 .isInstanceOf(NullPointerException.class);
     }
 
-    // ---- signing / verification ----------------------------------------------
 
     @Test
     @DisplayName("sign / verify should round-trip with and without context")
@@ -120,7 +117,6 @@ class PQCHybridCertificateAPITest {
         assertThat(api.validateSignatureStructure(pair)).isNotNull();
     }
 
-    // ---- certificates ---------------------------------------------------------
 
     @Test
     @DisplayName("certificate generation, inspection and validation should round-trip")
@@ -157,7 +153,6 @@ class PQCHybridCertificateAPITest {
         assertThat(api.generateCertificateSigningRequest("CN=csr.example.com", keyPair)).isNotNull();
     }
 
-    // ---- CA / chain -----------------------------------------------------------
 
     @Test
     @DisplayName("root CA issuance and chain validation should succeed in both dimensions")

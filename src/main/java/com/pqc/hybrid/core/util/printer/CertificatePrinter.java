@@ -65,7 +65,6 @@ public class CertificatePrinter {
         
         StringBuilder sb = new StringBuilder();
         
-        // Header
         sb.append("X.509v3 Certificate\n");
         
         // Subject
@@ -77,7 +76,6 @@ public class CertificatePrinter {
         // Serial Number
         sb.append(TREE_BRANCH).append("Serial: ").append(certificate.getSerialNumber()).append("\n");
         
-        // Validity
         sb.append(TREE_BRANCH).append("Validity:\n");
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         sb.append(TREE_CONTINUE).append(TREE_BRANCH)
@@ -85,7 +83,6 @@ public class CertificatePrinter {
         sb.append(TREE_CONTINUE).append(TREE_END)
                 .append("Not After: ").append(sdf.format(certificate.getNotAfter())).append("\n");
         
-        // Public Key
         String keyAlgo = certificate.getPublicKey().getAlgorithm();
         int keySize = getKeySize(certificate.getPublicKey());
         sb.append(TREE_BRANCH).append("Public Key: ").append(keyAlgo);
@@ -94,7 +91,6 @@ public class CertificatePrinter {
         }
         sb.append("\n");
         
-        // Signature Algorithm
         sb.append(TREE_BRANCH).append("Signature Algorithm: ").append(certificate.getSigAlgName()).append("\n");
         
         // Extensions

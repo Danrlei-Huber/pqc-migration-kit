@@ -73,7 +73,6 @@ public class SignaturePrinter {
         sb.append("│   ├── Algorithm: ").append(signatures.getPQCAlgorithm()).append("\n");
         sb.append("│   └── Base64: ").append(truncateBase64(pqcSig)).append("\n");
 
-        // Totals
         int totalSize = signatures.getTotalSize();
         double sizeKB = totalSize / 1024.0;
         sb.append("└── Total Size: ").append(totalSize).append(" bytes (");

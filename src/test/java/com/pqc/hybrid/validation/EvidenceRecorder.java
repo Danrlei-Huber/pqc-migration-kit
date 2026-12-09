@@ -133,7 +133,6 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
         return cases;
     }
 
-    // ------------------------------------------------------------------ case handle
 
     /** Writes the artifacts of a single validation case and accumulates its report notes. */
     public static final class EvidenceCase {
@@ -242,7 +241,6 @@ public final class EvidenceRecorder implements ExtensionContext.Store.CloseableR
         }
     }
 
-    // ------------------------------------------------------------------ records
 
     record Artifact(String path, long size, String sha256, String area, String caseId) {
     }

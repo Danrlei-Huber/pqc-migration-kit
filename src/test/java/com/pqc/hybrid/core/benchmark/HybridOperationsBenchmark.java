@@ -124,7 +124,6 @@ public class HybridOperationsBenchmark {
         check(verify(classicalSignatureAlgorithm, classicalKeyPair, DATA, classicalSignature), "classical signature");
     }
 
-    // ------------------------------------------------------------------ primitives
 
     @Benchmark
     public KeyPair classicalKeyGeneration() {
@@ -156,7 +155,6 @@ public class HybridOperationsBenchmark {
         return verify(pqcAlgorithm, pqcKeyPair, DATA, pqcSignature);
     }
 
-    // ------------------------------------------------------------------ certificates
 
     @Benchmark
     public X509Certificate hybridIssuance() throws Exception {
@@ -178,7 +176,6 @@ public class HybridOperationsBenchmark {
         return HybridCertificateValidator.validateHybridChain(classicalChain, ValidationPolicy.classicalOnly());
     }
 
-    // ------------------------------------------------------------------ helpers
 
     private byte[] proximaMensagem() {
         long c = contador++;

@@ -23,10 +23,8 @@ import java.util.Map;
  */
 public final class AlgorithmOIDRegistry {
 
-    // ============================================================================
     // ML-DSA OIDs (Module-Lattice-Based Digital Signature Algorithm)
     // NIST FIPS 204: 2.16.840.1.101.3.4.3.x
-    // ============================================================================
     
     /** OID for ML-DSA-44 (128-bit security, NIST level 2) */
     public static final String OID_ML_DSA_44 = "2.16.840.1.101.3.4.3.17";
@@ -38,9 +36,7 @@ public final class AlgorithmOIDRegistry {
     public static final String OID_ML_DSA_87 = "2.16.840.1.101.3.4.3.19";
 
 
-    // ============================================================================
     // Classical Algorithm OIDs (for hybrid schemes)
-    // ============================================================================
     
     /** OID for RSA (1.2.840.113549.1.1.1) */
     public static final String OID_RSA = "1.2.840.113549.1.1.1";
@@ -55,11 +51,9 @@ public final class AlgorithmOIDRegistry {
     public static final String OID_ECDSA_WITH_SHA256 = "1.2.840.10045.4.3.2";
 
 
-    // ============================================================================
     // X.509 "Alternative" Certificate Extension OIDs (ITU-T X.509 (2019) / id-ce)
     // Catalyst hybrid model. Values mirror the BouncyCastle Extension constants,
     // which are the single source of truth (confirmed: id-ce 72/73/74).
-    // ============================================================================
 
     /** OID for altSignatureAlgorithm extension (2.5.29.73), non-critical */
     public static final String OID_ALT_SIGNATURE_ALGORITHM = Extension.altSignatureAlgorithm.getId();
@@ -71,27 +65,21 @@ public final class AlgorithmOIDRegistry {
     public static final String OID_SUBJECT_ALT_PUBLIC_KEY_INFO = Extension.subjectAltPublicKeyInfo.getId();
 
 
-    // ============================================================================
-    // Lookup Maps (initialized statically)
-    // ============================================================================
     
     private static final Map<String, String> OID_TO_NAME = new HashMap<>();
     private static final Map<String, String> NAME_TO_OID = new HashMap<>();
     private static final Map<String, AlgorithmType> OID_TO_TYPE = new HashMap<>();
 
     static {
-        // ML-DSA mappings
         registerOID(OID_ML_DSA_44, "ML-DSA-44", AlgorithmType.PQC_SIGNATURE);
         registerOID(OID_ML_DSA_65, "ML-DSA-65", AlgorithmType.PQC_SIGNATURE);
         registerOID(OID_ML_DSA_87, "ML-DSA-87", AlgorithmType.PQC_SIGNATURE);
 
-        // Classical mappings
         registerOID(OID_RSA, "RSA", AlgorithmType.CLASSICAL);
         registerOID(OID_ECDSA, "ECDSA", AlgorithmType.CLASSICAL);
         registerOID(OID_SHA256_WITH_RSA, "SHA256withRSA", AlgorithmType.CLASSICAL_SIGNATURE);
         registerOID(OID_ECDSA_WITH_SHA256, "ECDSA-with-SHA256", AlgorithmType.CLASSICAL_SIGNATURE);
         
-        // X.509 Extension mappings
         registerOID(OID_ALT_SIGNATURE_ALGORITHM, "altSignatureAlgorithm", AlgorithmType.X509_EXTENSION);
         registerOID(OID_ALT_SIGNATURE_VALUE, "altSignatureValue", AlgorithmType.X509_EXTENSION);
         registerOID(OID_SUBJECT_ALT_PUBLIC_KEY_INFO, "subjectAltPublicKeyInfo", AlgorithmType.X509_EXTENSION);
@@ -172,9 +160,6 @@ public final class AlgorithmOIDRegistry {
         OID_TO_TYPE.put(oid, type);
     }
 
-    // ============================================================================
-    // Utility Methods
-    // ============================================================================
 
     /**
      * Returns a formatted string representation of this OID registry.
@@ -195,9 +180,7 @@ public final class AlgorithmOIDRegistry {
         return sb.toString();
     }
 
-    // ============================================================================
     // Enum: Algorithm Type
-    // ============================================================================
 
     /**
      * Enumeration of algorithm types for classification.
