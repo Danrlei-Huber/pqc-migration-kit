@@ -85,4 +85,51 @@ class X509ExtensionManagerTest {
         assertThatThrownBy(() -> mgr.addPQCExtensions(null, new byte[1], new byte[1], false))
                 .isInstanceOf(NullPointerException.class);
     }
+
+    @Test
+    @DisplayName("addPQCExtensions output round-trips through buildPQCExtensionsStructure")
+    void test_pqc_extensions_round_trip() throws Exception {
+        X509ExtensionManager mgr = new X509ExtensionManager();
+        byte[] signature = new byte[]{10, 11, 12, 13};
+        byte[] publicKey = new byte[]{20, 21, 22};
+        mgr.addPQCExtensions(PQC_ALG, signature, publicKey, false);
+
+        var structure = mgr.buildPQCExtensionsStructure();
+
+        assertThat(structure).isNotNull();
+        assertThat(structure.getAltSignatureAlgorithm()).isEqualTo(PQC_ALG);
+        assertThat(structure.getAltSignatureValue()).isEqualTo(signature);
+        assertThat(structure.getSubjectAltPublicKeyInfo().getPublicKeyData().getOctets()).isEqualTo(publicKey);
+        // extnValue of subjectAltPublicKeyInfo is the SPKI SEQUENCE itself, not an OCTET STRING.
+        assertThat(mgr.getExtension(X509ExtensionManager.getSubjectAltPubKeyInfoOID()).getParsedValue())
+                .isInstanceOf(org.bouncycastle.asn1.ASN1Sequence.class);
+    }
+
+    @Test
+    @DisplayName("standalone altSignatureValue is a BIT STRING identical to the batch encoding")
+    void test_standalone_signature_matches_batch_encoding() throws Exception {
+        byte[] signature = new byte[]{1, 2, 3};
+
+        X509ExtensionManager standalone = new X509ExtensionManager();
+        standalone.addAltSignatureValueExtension(signature, false);
+        X509ExtensionManager batch = new X509ExtensionManager();
+        batch.addPQCExtensions(PQC_ALG, signature, new byte[]{9}, false);
+
+        String oid = X509ExtensionManager.getAltSignatureValueOID();
+        assertThat(standalone.getExtension(oid).getEncoded()).isEqualTo(batch.getExtension(oid).getEncoded());
+        assertThat(org.bouncycastle.asn1.ASN1BitString.getInstance(
+                standalone.getExtension(oid).getParsedValue()).getOctets()).isEqualTo(signature);
+    }
+
+    @Test
+    @DisplayName("standalone producers round-trip through buildPQCExtensionsStructure")
+    void test_standalone_round_trip() throws Exception {
+        byte[] spki = new org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(PQC_ALG, new byte[]{4, 5}).getEncoded();
+        X509ExtensionManager mgr = new X509ExtensionManager();
+        mgr.addAltSignatureAlgorithmExtension(AlgorithmOIDRegistry.OID_ML_DSA_65, false);
+        mgr.addAltSignatureValueExtension(new byte[]{1, 2, 3}, false);
+        mgr.addSubjectAltPublicKeyInfoExtension(spki, false);
+
+        assertThat(mgr.buildPQCExtensionsStructure()).isNotNull();
+    }
 }

@@ -114,28 +114,18 @@ public class CertificatePrinter {
      * @return extension summary
      */
     private String formatExtensions(X509Certificate certificate) {
-        try {
-            int count = 0;
-            boolean hasCritical = false;
-            
-            for (String oid : certificate.getCriticalExtensionOIDs()) {
-                count++;
-                hasCritical = true;
-            }
+        // Either set is null when the certificate has no extension of that kind; count each one
+        // independently so a missing critical set does not hide the non-critical extensions.
+        java.util.Set<String> critical = certificate.getCriticalExtensionOIDs();
+        java.util.Set<String> nonCritical = certificate.getNonCriticalExtensionOIDs();
+        int criticalCount = critical == null ? 0 : critical.size();
+        int count = criticalCount + (nonCritical == null ? 0 : nonCritical.size());
 
-            for (String oid : certificate.getNonCriticalExtensionOIDs()) {
-                count++;
-            }
-            
-            String label = count + " extension" + (count != 1 ? "s" : "");
-            if (hasCritical) {
-                label += " (including critical)";
-            }
-            return label;
-            
-        } catch (NullPointerException e) {
-            return "0 extensions";
+        String label = count + " extension" + (count != 1 ? "s" : "");
+        if (criticalCount > 0) {
+            label += " (including critical)";
         }
+        return label;
     }
 
     /**

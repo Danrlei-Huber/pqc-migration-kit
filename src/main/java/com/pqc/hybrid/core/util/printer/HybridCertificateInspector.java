@@ -3,9 +3,11 @@ package com.pqc.hybrid.core.util.printer;
 import com.pqc.hybrid.core.common.oid.AlgorithmOIDRegistry;
 import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
-import org.bouncycastle.asn1.x509.Extension;
 
 import java.security.cert.X509Certificate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.logging.Logger;
 
@@ -112,54 +114,53 @@ public class HybridCertificateInspector {
      */
     private String analyzeExtensions(X509Certificate certificate) {
         StringBuilder sb = new StringBuilder();
-        
-        try {
-            int criticalCount = 0;
-            int nonCriticalCount = 0;
-            
-            // Check for hybrid-specific extensions
-            boolean hasAltSignature = false;
-            boolean hasAltPublicKey = false;
-            
-            for (String oid : certificate.getCriticalExtensionOIDs()) {
-                criticalCount++;
-                if (isAltSignatureValueOid(oid)) {
-                    hasAltSignature = true;
-                }
-                if (isSubjectAltPubKeyOid(oid)) {
-                    hasAltPublicKey = true;
-                }
-            }
 
-            for (String oid : certificate.getNonCriticalExtensionOIDs()) {
-                nonCriticalCount++;
-                if (isAltSignatureValueOid(oid)) {
-                    hasAltSignature = true;
-                }
-                if (isSubjectAltPubKeyOid(oid)) {
-                    hasAltPublicKey = true;
-                }
-            }
-            
-            sb.append("  • Critical Extensions: ").append(criticalCount).append("\n");
-            sb.append("  • Non-Critical Extensions: ").append(nonCriticalCount).append("\n");
-            
-            if (hasAltSignature) {
-                sb.append("  • Alternative Signature Value (detected)\n");
-            }
-            if (hasAltPublicKey) {
-                sb.append("  • Alternative Public Key Info (detected)\n");
-            }
+        // getCriticalExtensionOIDs()/getNonCriticalExtensionOIDs() return null when the
+        // certificate has none of that kind: treat that as empty so one absent set never hides
+        // the other.
+        Set<String> critical = oidsOrEmpty(certificate.getCriticalExtensionOIDs());
+        Set<String> nonCritical = oidsOrEmpty(certificate.getNonCriticalExtensionOIDs());
 
-            if (!hasAltSignature && !hasAltPublicKey) {
-                sb.append("  • No hybrid-specific extensions detected\n");
+        boolean hasAltSignature = false;
+        boolean hasAltPublicKey = false;
+        for (Set<String> oids : List.of(critical, nonCritical)) {
+            for (String oid : oids) {
+                hasAltSignature |= isAltSignatureValueOid(oid);
+                hasAltPublicKey |= isSubjectAltPubKeyOid(oid);
             }
-            
-        } catch (Exception e) {
-            sb.append("  • Error analyzing extensions: ").append(e.getMessage()).append("\n");
         }
-        
+
+        sb.append("  • Critical Extensions: ").append(critical.size()).append("\n");
+        sb.append("  • Non-Critical Extensions: ").append(nonCritical.size()).append("\n");
+
+        if (hasAltSignature) {
+            sb.append("  • Alternative Signature Value (detected)\n");
+        }
+        if (hasAltPublicKey) {
+            sb.append("  • Alternative Public Key Info (detected)\n");
+        }
+        if (!hasAltSignature && !hasAltPublicKey) {
+            sb.append("  • No hybrid-specific extensions detected\n");
+        }
+
         return sb.toString();
+    }
+
+    private static Set<String> oidsOrEmpty(Set<String> oids) {
+        return oids != null ? oids : Collections.emptySet();
+    }
+
+    /** @return true if the certificate carries an altSignatureValue extension (critical or not). */
+    private static boolean hasAltSignatureValue(X509Certificate certificate) {
+        for (Set<String> oids : List.of(oidsOrEmpty(certificate.getCriticalExtensionOIDs()),
+                                        oidsOrEmpty(certificate.getNonCriticalExtensionOIDs()))) {
+            for (String oid : oids) {
+                if (isAltSignatureValueOid(oid)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -173,32 +174,21 @@ public class HybridCertificateInspector {
 
         String sigAlgName = certificate.getSigAlgName();
 
-        String keyAlgo = certificate.getPublicKey().getAlgorithm();
-        boolean isRSA = keyAlgo.contains("RSA");
-        boolean isECDSA = keyAlgo.contains("EC") || keyAlgo.contains("ECDSA");
-
-        // Production "Catalyst" model: the PRIMARY signature is classical (RSA/ECDSA) and the
-        // post-quantum side lives in the alternative-signature extensions (2.5.29.72/73/74).
-        // Also handle the inline case where the primary signature itself is PQC.
-        boolean primaryIsPQC = sigAlgName.contains("ML-DSA");
-        boolean hasAltPQC = isHybridCertificate(certificate);
-
-        if ((isRSA || isECDSA) && (hasAltPQC || primaryIsPQC)) {
-            String classical = isRSA ? "RSA" : "ECDSA";
-            String pqc = resolveAltSignatureAlgorithmName(certificate);
-            if (pqc == null) {
-                pqc = primaryIsPQC ? sigAlgName : "PQC (alt-signature)";
+        // A certificate carries a second signature only when it has an actual
+        // altSignatureValue extension (Catalyst, 2.5.29.74). The algorithm of the SUBJECT public
+        // key says nothing about how the certificate was signed: an ML-DSA-signed certificate
+        // whose subject key is EC/RSA has exactly one signature and is not hybrid-signed.
+        if (hasAltSignatureValue(certificate)) {
+            String alt = resolveAltSignatureAlgorithmName(certificate);
+            if (alt == null) {
+                alt = "unknown (altSignatureAlgorithm absent or unreadable)";
             }
             sb.append("  HYBRID SIGNATURE DETECTED\n");
-            sb.append("  • Scheme: ").append(classical).append(" (classical) + ")
-                    .append(pqc).append(" (post-quantum)\n");
             sb.append("  • Primary signature: ").append(sigAlgName).append("\n");
-            sb.append("  • PQC carried in: ")
-                    .append(hasAltPQC ? "alternative-signature extensions (Catalyst)"
-                                      : "primary signature (inline)")
-                    .append("\n");
+            sb.append("  • Alternative signature: ").append(alt).append("\n");
+            sb.append("  • Second signature carried in: alternative-signature extensions (Catalyst)\n");
         } else {
-            sb.append("  • Certificate uses standard (non-hybrid) signature\n");
+            sb.append("  • Certificate uses a single (non-hybrid) signature\n");
             sb.append("  • Type: ").append(sigAlgName).append("\n");
         }
 
@@ -257,24 +247,17 @@ public class HybridCertificateInspector {
      */
     public boolean isHybridCertificate(X509Certificate certificate) {
         Objects.requireNonNull(certificate, "Certificate cannot be null");
-        
-        try {
-            // Check for hybrid-specific extensions
-            for (String oid : certificate.getCriticalExtensionOIDs()) {
-                if (isAltSignatureValueOid(oid) || isSubjectAltPubKeyOid(oid)) {
-                    return true;
-                }
-            }
 
-            for (String oid : certificate.getNonCriticalExtensionOIDs()) {
+        // Critical and non-critical sets are scanned independently; a null set (no extensions
+        // of that kind) is empty and does not stop the other scan.
+        for (Set<String> oids : List.of(oidsOrEmpty(certificate.getCriticalExtensionOIDs()),
+                                        oidsOrEmpty(certificate.getNonCriticalExtensionOIDs()))) {
+            for (String oid : oids) {
                 if (isAltSignatureValueOid(oid) || isSubjectAltPubKeyOid(oid)) {
                     return true;
                 }
             }
-        } catch (Exception e) {
-            // Detection failed
         }
-
         return false;
     }
 }
